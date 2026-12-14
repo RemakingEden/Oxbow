@@ -3,6 +3,12 @@ name: Android release
 on:
   push:
     branches: [main]
+    paths:
+      - app/lib/**
+      - app/android/**
+      - app/assets/**
+      - app/pubspec.yaml
+      - app/pubspec.lock
   workflow_dispatch:
 
 permissions:
@@ -22,12 +28,21 @@ jobs:
         with:
           fetch-depth: 0
           ref: main
-      - name: Prepare release version
+      - name: Check app changes and prepare release version
         id: prepare
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          latest_tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [ -n "$latest_tag" ]; then
+            git rev-parse --verify "refs/tags/$latest_tag" >/dev/null
+            if git diff --quiet "$latest_tag" HEAD -- app/lib app/android app/assets app/pubspec.yaml app/pubspec.lock; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "No Android app changes since $latest_tag"
+              exit 0
+            fi
+          fi
           version=$(python3 scripts/prepare_android_release.py)
           tag="v${version%%+*}"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
