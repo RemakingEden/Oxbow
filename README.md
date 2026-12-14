@@ -29,10 +29,8 @@ settings, database, and photos live together in one `config/` folder.
    ```sh
    git clone https://github.com/RemakingEden/oxbow.git
    cd oxbow
-   project_config_dir="$(pwd)/config"
-   mkdir -p "$project_config_dir/db" "$project_config_dir/images"
-   cp .env.example "$project_config_dir/.env"
-   printf '\nOXBOW_CONFIG_DIR=%s\n' "$project_config_dir" >> "$project_config_dir/.env"
+   mkdir -p config/db config/images
+   cp .env.example config/.env
    ```
 
 2. Run `openssl rand -hex 32` twice. In `config/.env`, use one result for
