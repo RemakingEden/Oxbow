@@ -17,9 +17,11 @@ Each Oxbow project runs its own API, PostgreSQL database, and photo storage. You
 3. Start the project and check that the API answers locally:
 
    ```sh
-   docker compose up --build -d
+   docker compose up --build -d api database
    curl http://127.0.0.1:3000/api/v1/project
    ```
+
+   For optional photo alignment, see the [backend guide](../backend/README.md#run-locally-with-docker-compose) to start the worker.
 
 ## Add HTTPS and join the app
 

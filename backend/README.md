@@ -1,13 +1,13 @@
 # Oxbow backend
 
-One backend serves one independently owned project. For the fastest local setup, use [Docker Compose](../docs/self-hosting.md). It runs PostgreSQL and keeps the uploaded photograph bytes on a Docker volume. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
+One backend serves one independently owned project. For the fastest local setup, use the [repository quick start](../README.md#run-it-locally). It runs PostgreSQL and keeps the uploaded photograph bytes on a Docker volume. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
 
 ## Run locally with Docker Compose
 
 From the repository root, copy `.env.example` to `.env`. Generate different
 `POSTGRES_PASSWORD` and `ADMIN_SECRET` values with two runs of
 `openssl rand -hex 32`, then set `PROJECT_NAME` and a permanent
-`COMPOSE_PROJECT_NAME`. Run `docker compose up --build -d` and check
+`COMPOSE_PROJECT_NAME`. Run `docker compose up --build -d api database` and check
 `http://127.0.0.1:3000/api/v1/project`. Keep the Compose project name and
 volumes during updates. The [self-hosting guide](../docs/self-hosting.md)
 explains private-network access, HTTPS for trusted remote users, and backups.
@@ -15,6 +15,11 @@ explains private-network access, HTTPS for trusted remote users, and backups.
 The supplied Compose deployment is for a project shared with people you trust.
 It has no nudity check or public-edge WAF. The API validates settings at
 startup in [`src/config.ts`](src/config.ts).
+
+The quick start runs only the API and database. To align repeat photos locally,
+set `STABILISATION_ENABLED=true` and `STABILISATION_DEFAULT=sift_similarity` in
+`.env`, then run `docker compose up --build -d` from the repository root to
+start the alignment worker too.
 
 ### Upload and photo settings
 
@@ -182,4 +187,23 @@ After the first deployment, check `/health/ready`, project discovery, one JPEG u
 
 Both AWS stacks keep uploaded photos in versioned S3 storage and expire temporary stages after seven days. The micro runs a daily PostgreSQL dump to S3 with 30-day retention; verify its timer and a backup object after deployment. Aurora in the Fargate stack retains automated backups for seven days. Before an upgrade or teardown, copy the whole photo bucket including versions and take a separate database backup. The [Docker backup guide](../docs/operations/backup-restore.md) applies only to local filesystem storage. Both stacks protect their data resources from routine `terraform destroy`; see the [micro](../infra/aws-micro/README.md) and [Fargate](../infra/aws/README.md) operator notes.
 
-For backend development, use Node 24 and a local PostgreSQL 16 instance. Run `cd backend && npm ci && npm run format:check && npm run typecheck && npm run lint && npm test && npm run build`. Tests use `TEST_DATABASE_URL` when set. Schema changes go in a new numbered migration; startup serializes migrations with a PostgreSQL advisory lock. Keep [`docs/code-style.md`](../docs/code-style.md) and the OpenAPI contract current.
+## Develop and test
+
+Install Node **24** and Docker. From the repository root, start a disposable PostgreSQL **16** database, then run the backend checks:
+
+```sh
+docker run -d --name oxbow-test-db \
+  -e POSTGRES_PASSWORD=rewilding_test -e POSTGRES_DB=rewilding_test \
+  -p 127.0.0.1:55439:5432 postgres:16-alpine
+cd backend
+npm ci
+npm run format:check
+npm run typecheck
+npm run lint
+npm test
+npm run build
+cd ..
+docker rm -f oxbow-test-db
+```
+
+Tests use `TEST_DATABASE_URL` when set. Schema changes go in a new numbered migration; startup serializes migrations with a PostgreSQL advisory lock. Follow the [code style guide](../docs/code-style.md) and update the [OpenAPI contract](../api/openapi.yaml) when wire behavior changes.
