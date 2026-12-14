@@ -23,6 +23,40 @@ Each Oxbow project runs its own API, PostgreSQL database, and photo storage. You
 
    For optional photo alignment, see the [backend guide](../backend/README.md#run-locally-with-docker-compose) to start the worker.
 
+## Run more than one project on the same host
+
+Give each project its own environment file, permanent `COMPOSE_PROJECT_NAME`,
+`API_PORT`, and two independently generated secrets. Compose uses the project
+name to keep its containers and data volumes separate; the ports must differ so
+both APIs can listen on the same host. For example, from the repository root:
+
+```sh
+cp .env.example .env.meadow
+cp .env.example .env.woodland
+```
+
+Edit `.env.meadow` to set `COMPOSE_PROJECT_NAME=meadow`, `API_PORT=3001`, and
+`PROJECT_NAME=Meadow`. Edit `.env.woodland` to set
+`COMPOSE_PROJECT_NAME=woodland`, `API_PORT=3002`, and
+`PROJECT_NAME=Woodland`. Run `openssl rand -hex 32` twice **for each file** and
+put distinct results in its `POSTGRES_PASSWORD` and `ADMIN_SECRET`. Then start
+and check each project:
+
+```sh
+docker compose --env-file .env.meadow up --build -d api database
+docker compose --env-file .env.woodland up --build -d api database
+curl http://127.0.0.1:3001/api/v1/project
+curl http://127.0.0.1:3002/api/v1/project
+```
+
+Use `--env-file .env.meadow` or `--env-file .env.woodland` on later Compose
+commands so they target the intended project. Keep each file and its Compose
+project name when upgrading: changing the name points Compose at different
+volumes. For backups, set `COMPOSE_PROJECT_NAME` and `PROJECT_ENV_FILE` to the
+matching project as shown in the [backup guide](operations/backup-restore.md).
+If you add HTTPS, give each project its own hostname and proxy it to its own
+local API port.
+
 ## Add HTTPS and join the app
 
 If trusted users need access through a domain, point it at the server and put HTTPS in front of the API. For Caddy running on the same host, a minimal site is:
