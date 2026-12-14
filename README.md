@@ -13,11 +13,9 @@ Download the [current Android ARM64 APK](https://github.com/RemakingEden/oxbow/r
 
 ## See it in action
 
-Follow a photo spot through time, find it on the map, and join a project by URL.
-
 <p align="center">
-  <img src="docs/assets/showcase/beaver-bend.gif" alt="Beaver Bend spot with photos blending smoothly while the time slider moves" width="250">
   <img src="docs/assets/showcase/map.png" alt="Oxbow map with the Beaver Bend photo spot" width="250">
+  <img src="docs/assets/showcase/beaver-bend.gif" alt="Beaver Bend spot with SIFT aligned photos blending smoothly while the time slider moves" width="250">
   <img src="docs/assets/showcase/project-setup.png" alt="Project screen with a URL field for joining a self-hosted project" width="250">
 </p>
 
