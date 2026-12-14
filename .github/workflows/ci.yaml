@@ -21,6 +21,8 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      OXBOW_CONFIG_DIR: /tmp/oxbow-ci-config
     services:
       postgres:
         image: postgres:16-alpine
@@ -63,7 +65,7 @@ jobs:
           UPLOAD_IMAGE_QUALITY: "90"
           NUDITY_CHECK_ENABLED: "true"
         run: |
-          docker compose config --format json | node -e '
+          docker compose --profile maintenance config --format json | node -e '
             const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
             const api = config.services.api.environment;
             for (const [key, value] of Object.entries({
@@ -75,6 +77,21 @@ jobs:
             }
             if ("NUDITY_CHECK_ENABLED" in api) {
               throw new Error("Local Compose must not claim to enable AWS moderation");
+            }
+            for (const [service, target, source] of [
+              ["api", "/app/data/photos", "/tmp/oxbow-ci-config/images"],
+              ["stabilisation-worker", "/app/data/photos", "/tmp/oxbow-ci-config/images"],
+              ["backup", "/app/data/photos", "/tmp/oxbow-ci-config/images"],
+              ["restore", "/app/data/photos", "/tmp/oxbow-ci-config/images"],
+              ["database", "/var/lib/postgresql/data", "/tmp/oxbow-ci-config/db"],
+            ]) {
+              const mount = config.services[service].volumes.find(volume => volume.target === target);
+              if (mount?.type !== "bind" || mount.source !== source) {
+                throw new Error(`${service} must bind ${target} to ${source}`);
+              }
+            }
+            if (config.services.backup.volumes[0].read_only !== true) {
+              throw new Error("Backup must mount photos read only");
             }
           '
   stabilisation:
