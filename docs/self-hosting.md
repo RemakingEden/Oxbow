@@ -7,7 +7,7 @@ Each Oxbow project runs its own API, PostgreSQL database, and photo storage. You
 Follow the [repository quick start](../README.md#run-a-project-backend-locally).
 It creates `config/.env`, `config/db/`, and `config/images/` in the checkout.
 `config/.env` holds the project name, port, and secrets. `OXBOW_CONFIG_DIR`
-points Compose to the absolute path of that folder. The `config/` folder is
+points Compose to that folder and defaults to `./config`. The `config/` folder is
 ignored by Git; keep it when updating the checkout.
 
 Check the running API with `curl http://127.0.0.1:3000/api/v1/project`. For
@@ -22,16 +22,16 @@ secrets. For example, from the repository root:
 
 ```sh
 for project in meadow woodland; do
-  project_config_dir="$(pwd)/projects/$project/config"
-  mkdir -p "$project_config_dir/db" "$project_config_dir/images"
-  cp .env.example "$project_config_dir/.env"
-  printf '\nOXBOW_CONFIG_DIR=%s\n' "$project_config_dir" >> "$project_config_dir/.env"
+  mkdir -p "projects/$project/config/db" "projects/$project/config/images"
+  cp .env.example "projects/$project/config/.env"
 done
 ```
 
 Edit `projects/meadow/config/.env` to set `COMPOSE_PROJECT_NAME=meadow`,
-`API_PORT=3001`, and `PROJECT_NAME=Meadow`. In
-`projects/woodland/config/.env`, use `woodland`, `3002`, and `Woodland`.
+`API_PORT=3001`, `PROJECT_NAME=Meadow`, and
+`OXBOW_CONFIG_DIR=./projects/meadow/config`. In
+`projects/woodland/config/.env`, use `woodland`, `3002`, `Woodland`, and
+`OXBOW_CONFIG_DIR=./projects/woodland/config`.
 Run `openssl rand -hex 32` twice **for each file** and put distinct results in
 its `POSTGRES_PASSWORD` and `ADMIN_SECRET`. Then start and check both:
 
@@ -42,9 +42,11 @@ curl http://127.0.0.1:3001/api/v1/project
 curl http://127.0.0.1:3002/api/v1/project
 ```
 
-Use the matching `--env-file` on later Compose commands. Keep each project's
-Compose name and `OXBOW_CONFIG_DIR` when upgrading. On Linux, give each new
-`images/` folder to UID and group `1000:1000` before starting its API. For
+Use the matching `--env-file` on later Compose commands. Set
+`OXBOW_CONFIG_DIR` to an absolute path if the folder lives outside this
+checkout. Keep each project's Compose name and path when upgrading. On Linux,
+give each new `images/` folder to UID and group `1000:1000` before starting
+its API. For
 backups, set `COMPOSE_PROJECT_NAME` and `PROJECT_ENV_FILE` to the matching
 project as in the [backup guide](operations/backup-restore.md). If you add
 HTTPS, give each project its own hostname and proxy it to its own API port.
@@ -63,6 +65,11 @@ config/
 ├── db/        # PostgreSQL data
 └── images/    # uploaded and processed photos
 ```
+
+To put it on another disk, use a path such as
+`OXBOW_CONFIG_DIR=/mnt/oxbow/config` in that folder's `.env`, and pass
+`--env-file /mnt/oxbow/config/.env` to Compose. This one setting controls
+both the database and image mounts.
 
 The folder remains on the host after
 `docker compose --env-file config/.env down`. Starting the same project again

@@ -24,7 +24,8 @@ Copy completed backups to independent storage and protect access. The directory 
 
 Use a separate project name and a new `config/` folder with empty `db/` and
 `images/` directories. Put a new environment file in that folder and set
-`OXBOW_CONFIG_DIR` to its absolute path. Supply the same public project name,
+`OXBOW_CONFIG_DIR` to its path (relative to the checkout or absolute). Supply
+the same public project name,
 visitor-creation policy, map and stabilisation settings recorded in
 manifest.json. Keep the original administrator secret for transparent admin
 reconnection, or rotate it intentionally and tell administrators to re-enter
