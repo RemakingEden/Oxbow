@@ -8,31 +8,37 @@ Use the same environment file and Compose overrides as the deployed project. Sel
 
 ```sh
 export COMPOSE_PROJECT_NAME=meadow
-export PROJECT_ENV_FILE=.env
+export PROJECT_ENV_FILE=config/.env
 ./scripts/backup-project /srv/backups/meadow-2026-11-03
 ```
 
-The destination must be new, and its parent directory must already exist. Create the backup parent on the intended storage before running the command; the tool flushes that directory as part of sealing. The command builds the maintenance image, stops the running worker and API gracefully, dumps PostgreSQL, copies/verifies the entire photo volume and resumes only the services that were running. Before publishing COMPLETE it flushes the dump, manifest, photo files and containing backup directories. A service that was already stopped remains stopped. PostgreSQL is left running. Normal Compose startup does not start maintenance services.
+The destination must be new, and its parent directory must already exist. Create the backup parent on the intended storage before running the command; the tool flushes that directory as part of sealing. The command builds the maintenance image, stops the running worker and API gracefully, dumps PostgreSQL, copies/verifies the entire photo directory and resumes only the services that were running. Before publishing COMPLETE it flushes the dump, manifest, photo files and containing backup directories. A service that was already stopped remains stopped. PostgreSQL is left running. Normal Compose startup does not start maintenance services.
 
 Downtime includes the database dump, full photo copy and verification; duration grows with dataset size and storage speed. Allow space for a complete additional copy. Do not change database/photo files, deployment configuration or containers concurrently. Multiple API or worker replicas and other writers are unsupported during this operation.
 
 The private directory contains database.dump, photos/, manifest.json and, only after success, COMPLETE. The manifest records every payload's byte length/SHA-256, project identity/public configuration (including stabilisation settings), migration versions and a semantic digest of project rows including receipt timestamps. COMPLETE hashes the manifest. Neither an existing backup nor source originals are overwritten. Staging and untracked regular photo files and empty directories are retained; symlinks/special files are refused. A corrupt original, derived PNG or an unrecoverable pending photo fails verification instead of producing a misleading complete backup.
 
-Copy completed backups to independent storage and protect access. The directory contains complete photographs and capture metadata; it is not encrypted. Choose encryption and backup frequency appropriate to your project. Keep the private environment file/administrator secret in a separate secret backup: environment secrets and PostgreSQL role passwords are not included here. Recovery reaches the snapshot recorded in the latest completed backup. Its manifest creation time is recorded while writes are paused; uploads accepted after service resumes, including before the completion seal is printed, require a later backup. Persistent Docker volumes alone are not independent backups.
+Copy completed backups to independent storage and protect access. The directory contains complete photographs and capture metadata; it is not encrypted. Choose encryption and backup frequency appropriate to your project. Keep the private environment file/administrator secret in a separate secret backup: environment secrets and PostgreSQL role passwords are not included here. Recovery reaches the snapshot recorded in the latest completed backup. Its manifest creation time is recorded while writes are paused; uploads accepted after service resumes, including before the completion seal is printed, require a later backup. A host `config/` folder alone is not an independent backup.
 
 ## Restore into a fresh project
 
-Use a separate project name and environment file. Supply the same public project name, visitor-creation policy, map and stabilisation settings recorded in manifest.json. Keep the original administrator secret for transparent admin reconnection, or rotate it intentionally and tell administrators to re-enter it. PostgreSQL password and host port may differ.
+Use a separate project name and a new `config/` folder with empty `db/` and
+`images/` directories. Put a new environment file in that folder and set
+`OXBOW_CONFIG_DIR` to its absolute path. Supply the same public project name,
+visitor-creation policy, map and stabilisation settings recorded in
+manifest.json. Keep the original administrator secret for transparent admin
+reconnection, or rotate it intentionally and tell administrators to re-enter
+it. PostgreSQL password and host port may differ.
 
 ```sh
 export COMPOSE_PROJECT_NAME=meadow-restored
-export PROJECT_ENV_FILE=.env.restored
+export PROJECT_ENV_FILE=projects/meadow-restored/config/.env
 ./scripts/restore-project /srv/backups/meadow-2026-11-03
 ```
 
 Use a backup from a trusted source. PostgreSQL restore executes commands from the archive; checksums detect accidental alteration but do not authenticate its author. Keep the backup immutable during restore.
 
-The command refuses any existing target API container, even stopped, and requires an empty target database and photo volume, including relations in schemas outside the search path. It validates the sealed read-only bundle, starts only PostgreSQL, rechecks emptiness and imports in one transaction. It checks the restored identity/semantic digest, copies photos with application ownership and worker-readable directories, verifies referenced bytes, then starts the API and worker. Normal startup may reconcile preserved pending observations. No force flag, drop or volume deletion is provided.
+The command refuses any existing target API container, even stopped, and requires an empty target database and photo directory, including relations in schemas outside the search path. It validates the sealed read-only bundle, starts only PostgreSQL, rechecks emptiness and imports in one transaction. It checks the restored identity/semantic digest, copies photos with application ownership and worker-readable directories, verifies referenced bytes, then starts the API and worker. Normal startup may reconcile preserved pending observations. No force flag, drop or data deletion is provided.
 
 Installation identity comes from the dump. Returning the restored deployment to its original public URL permits existing phones to continue using that identity; DNS/reverse-proxy routing is an operator action. A new URL still follows the app's explicit connection-update flow. There is no automatic redirection of queued uploads.
 
@@ -50,6 +56,6 @@ For planned API downtime and large datasets, inform field teams beforehand; thei
 
 ## Compatibility and limits
 
-Bundle format2 supports PostgreSQL16 and the schema versions in the matching checkout. Format1 bundles require the matching older checkout before considering upgrades. Restore a format2 bundle with matching stabilisation settings, then change them after the restored project is healthy if needed. Bundle metadata is bounded to64MiB/250,000 file and directory entries, relative paths to4096characters and tree depth64. Every file must be regular; references/pending candidates must satisfy the existing JPEG size/checksum contract. There is no automatic retention, stale-lock deletion or cleanup of failed backups/restore volumes.
+Bundle format2 supports PostgreSQL16 and the schema versions in the matching checkout. Format1 bundles require the matching older checkout before considering upgrades. Restore a format2 bundle with matching stabilisation settings, then change them after the restored project is healthy if needed. Bundle metadata is bounded to64MiB/250,000 file and directory entries, relative paths to4096characters and tree depth64. Every file must be regular; references/pending candidates must satisfy the existing JPEG size/checksum contract. There is no automatic retention, stale-lock deletion or cleanup of failed backups/restore data.
 
 The implementation uses PostgreSQL's documented [custom-format dump](https://www.postgresql.org/docs/16/app-pgdump.html) and [transactional restore/error behavior](https://www.postgresql.org/docs/16/app-pgrestore.html). The read-only bundle is verified before importing; only successfully verified targets are activated.

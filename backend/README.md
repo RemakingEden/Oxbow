@@ -1,15 +1,14 @@
 # Oxbow backend
 
-One backend serves one independently owned project. For the fastest local setup, use the [repository quick start](../README.md#run-it-locally). It runs PostgreSQL and keeps the uploaded photograph bytes on a Docker volume. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
+One backend serves one independently owned project. For the fastest local setup, use the [repository quick start](../README.md#run-a-project-backend-locally). It runs PostgreSQL and keeps uploaded photograph bytes in a host `config/` folder. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
 
 ## Run locally with Docker Compose
 
-From the repository root, copy `.env.example` to `.env`. Generate different
-`POSTGRES_PASSWORD` and `ADMIN_SECRET` values with two runs of
-`openssl rand -hex 32`, then set `PROJECT_NAME` and a permanent
-`COMPOSE_PROJECT_NAME`. Run `docker compose up --build -d api database` and check
+From the repository root, follow the [quick start](../README.md#run-a-project-backend-locally)
+to create `config/.env`, `config/db/`, and `config/images/`, then run
+`docker compose --env-file config/.env up --build -d api database`. Check
 `http://127.0.0.1:3000/api/v1/project`. Keep the Compose project name and
-volumes during updates. The [self-hosting guide](../docs/self-hosting.md)
+`config/` folder during updates. The [self-hosting guide](../docs/self-hosting.md)
 explains private-network access, HTTPS for trusted remote users, and backups.
 
 The supplied Compose deployment is for a project shared with people you trust.
@@ -18,13 +17,13 @@ startup in [`src/config.ts`](src/config.ts).
 
 The quick start runs only the API and database. To align repeat photos locally,
 set `STABILISATION_ENABLED=true` and `STABILISATION_DEFAULT=sift_similarity` in
-`.env`, then run `docker compose up --build -d` from the repository root to
+`config/.env`, then run `docker compose --env-file config/.env up --build -d` from the repository root to
 start the alignment worker too.
 
 ### Upload and photo settings
 
-- `PHOTO_STORAGE=filesystem` keeps exact uploaded photo bytes on a Docker
-  volume. Back up the database and photo volume together.
+- `PHOTO_STORAGE=filesystem` keeps exact uploaded photo bytes in
+  `config/images/`. Back up the database and photos together.
 - `PROJECT_DAILY_UPLOAD_COUNT`, `PROJECT_DAILY_UPLOAD_BYTES`,
   `SPOT_DAILY_UPLOAD_COUNT`, and `SPOT_DAILY_UPLOAD_BYTES` are UTC daily limits.
   Each defaults to `0` (disabled). They are shared through PostgreSQL; a
@@ -38,7 +37,7 @@ start the alignment worker too.
   capture-scoped JPEG. `UPLOAD_IMAGE_MAX_EDGE` defaults to `2560` pixels and
   `UPLOAD_IMAGE_QUALITY` to `85`. The original remains on the phone; older
   clients upload their original JPEG. Compose passes these settings from
-  `.env` to the API. `DISPLAY_IMAGE_COMPRESSION=true` separately creates
+  `config/.env` to the API. `DISPLAY_IMAGE_COMPRESSION=true` separately creates
   smaller JPEG viewing copies on request, without reducing upload or stored
   original bytes.
 
@@ -71,7 +70,7 @@ conditions were not identical, so these are observations, not promised times.
 Both supplied AWS stacks enable Amazon Rekognition's `DetectModerationLabels`
 for visitor uploads. **The supplied local Compose deployment does not run this
 check.** It is intended for trusted users on a private network; setting
-`NUDITY_CHECK_ENABLED=true` in its `.env` does not enable scanning. Verified
+`NUDITY_CHECK_ENABLED=true` in its `config/.env` does not enable scanning. Verified
 administrator uploads bypass the AWS check.
 
 On AWS, the API checks a small temporary derivative at a 90% label-confidence

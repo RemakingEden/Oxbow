@@ -33,7 +33,11 @@ services:
       STABILISATION_DEFAULT: ${STABILISATION_DEFAULT:-original}
       STABILISATION_ONLY_DEFAULT: ${STABILISATION_ONLY_DEFAULT:-false}
     volumes:
-      - photos:/app/data/photos
+      - type: bind
+        source: ${OXBOW_CONFIG_DIR:?Set OXBOW_CONFIG_DIR to the project config directory}/images
+        target: /app/data/photos
+        bind:
+          create_host_path: false
     depends_on:
       database:
         condition: service_healthy
@@ -56,7 +60,11 @@ services:
       STABILISATION_DEFAULT: ${STABILISATION_DEFAULT:-original}
       STABILISATION_ONLY_DEFAULT: ${STABILISATION_ONLY_DEFAULT:-false}
     volumes:
-      - photos:/app/data/photos
+      - type: bind
+        source: ${OXBOW_CONFIG_DIR:?Set OXBOW_CONFIG_DIR to the project config directory}/images
+        target: /app/data/photos
+        bind:
+          create_host_path: false
     depends_on:
       api:
         condition: service_healthy
@@ -66,12 +74,21 @@ services:
     user: "0:0"
     environment: *project-environment
     volumes:
-      - photos:/app/data/photos:ro
+      - type: bind
+        source: ${OXBOW_CONFIG_DIR:?Set OXBOW_CONFIG_DIR to the project config directory}/images
+        target: /app/data/photos
+        read_only: true
+        bind:
+          create_host_path: false
     command: [node, dist/maintenance/cli.js]
   restore:
     <<: *maintenance-service
     volumes:
-      - photos:/app/data/photos
+      - type: bind
+        source: ${OXBOW_CONFIG_DIR:?Set OXBOW_CONFIG_DIR to the project config directory}/images
+        target: /app/data/photos
+        bind:
+          create_host_path: false
 
   database:
     image: postgres:16-alpine
@@ -81,12 +98,13 @@ services:
       POSTGRES_DB: rewilding
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
-      - database:/var/lib/postgresql/data
+      - type: bind
+        source: ${OXBOW_CONFIG_DIR:?Set OXBOW_CONFIG_DIR to the project config directory}/db
+        target: /var/lib/postgresql/data
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rewilding -d rewilding"]
       interval: 5s
       timeout: 3s
       retries: 10
-volumes:
-  database:
-  photos:

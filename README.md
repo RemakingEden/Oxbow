@@ -19,29 +19,38 @@ Download the [current Android ARM64 APK](https://github.com/RemakingEden/oxbow/r
   <img src="docs/assets/showcase/project-setup.png" alt="Project screen with a URL field for joining a self-hosted project" width="250">
 </p>
 
-## Run it locally
+## Run a project backend locally
 
-Install Docker with Compose to run a project backend on your computer. Its database and photos stay in Docker volumes.
+Install Docker with Compose to run a project backend on your computer. Its
+settings, database, and photos live together in one `config/` folder.
 
-1. Clone the repository and copy the example settings:
+1. Clone the repository and prepare the project folder:
 
    ```sh
    git clone https://github.com/RemakingEden/oxbow.git
    cd oxbow
-   cp .env.example .env
+   project_config_dir="$(pwd)/config"
+   mkdir -p "$project_config_dir/db" "$project_config_dir/images"
+   cp .env.example "$project_config_dir/.env"
+   printf '\nOXBOW_CONFIG_DIR=%s\n' "$project_config_dir" >> "$project_config_dir/.env"
    ```
 
-2. Run `openssl rand -hex 32` twice. In `.env`, use one result for `POSTGRES_PASSWORD` and the other for `ADMIN_SECRET`. Set `PROJECT_NAME` and a unique, permanent `COMPOSE_PROJECT_NAME`.
+2. Run `openssl rand -hex 32` twice. In `config/.env`, use one result for
+   `POSTGRES_PASSWORD` and the other for `ADMIN_SECRET`. Set `PROJECT_NAME`
+   and a unique, permanent `COMPOSE_PROJECT_NAME`. On Linux, run
+   `sudo chown 1000:1000 config/images` so the API can write photos.
 
 3. Start the backend:
 
    ```sh
-   docker compose up --build -d api database
+   docker compose --env-file config/.env up --build -d api database
    ```
 
 Open `http://127.0.0.1:3000/api/v1/project` in a browser to see your project name. The backend listens on this computer only by default. For phone access on a trusted private network, see [local network access](docs/self-hosting.md#keep-a-local-project-private).
 
-Keep `.env` and the Docker volumes when updating. The [self-hosting guide](docs/self-hosting.md) covers backups; the [backend guide](backend/README.md) covers optional photo alignment and other settings.
+Keep the `config/` folder when updating. The [self-hosting guide](docs/self-hosting.md)
+covers backups, multiple projects, and Linux folder permissions; the [backend
+guide](backend/README.md) covers optional photo alignment and other settings.
 
 > [!TIP]
 > Need a project people can reach over the internet? The [AWS deployment guide](backend/README.md#deploy-a-project-on-aws) covers setup, costs, and backups.
