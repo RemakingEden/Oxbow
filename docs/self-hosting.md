@@ -4,6 +4,11 @@ Each Oxbow project runs its own API, PostgreSQL database, and photo storage. You
 
 ## Start a project
 
+These steps use Docker volumes. If you want a single host `config` folder for
+settings, database, and images, follow [Keep project data in one host
+folder](#keep-project-data-in-one-host-folder) instead, before starting the
+project for the first time.
+
 1. Clone this repository and copy the example environment file:
 
    ```sh
@@ -57,6 +62,77 @@ matching project as shown in the [backup guide](operations/backup-restore.md).
 If you add HTTPS, give each project its own hostname and proxy it to its own
 local API port.
 
+## Keep project data in one host folder
+
+The default Compose setup uses Docker volumes, which survive ordinary container
+stops, removals, and recreation. For a visible folder that contains everything
+needed for a project, use the optional `compose.bind-mounts.yaml` file **from
+the first start**. Its layout follows the idea of [LinuxServer.io's persistent
+`/config` mapping](https://docs.linuxserver.io/images/docker-homeassistant/),
+but Oxbow keeps the environment file on the host rather than mounting it into
+a container:
+
+```text
+~/oxbow/meadow/config/
+├── .env       # project settings and secrets
+├── db/        # PostgreSQL data
+└── images/    # uploaded and processed photos
+```
+
+Prepare a new project:
+
+```sh
+git clone https://github.com/RemakingEden/oxbow.git
+cd oxbow
+project_config_dir="$HOME/oxbow/meadow/config"
+mkdir -p "$project_config_dir/db" "$project_config_dir/images"
+cp .env.example "$project_config_dir/.env"
+printf '\nOXBOW_CONFIG_DIR=%s\n' "$project_config_dir" >> "$project_config_dir/.env"
+```
+
+Edit `config/.env` as in [Start a project](#start-a-project): set a permanent
+`COMPOSE_PROJECT_NAME`, `PROJECT_NAME`, a free `API_PORT`, and independently
+generated `POSTGRES_PASSWORD` and `ADMIN_SECRET`. `OXBOW_CONFIG_DIR` must be
+the absolute host path of this project's `config` folder. On Linux, give the
+new `images` directory to the API's UID and group (`1000:1000`); PostgreSQL
+sets up ownership of the new `db` directory on first start:
+
+```sh
+sudo chown 1000:1000 "$project_config_dir/images"
+```
+
+Start the project with both Compose files:
+
+```sh
+docker compose -f compose.yaml -f compose.bind-mounts.yaml \
+  --env-file "$project_config_dir/.env" up --build -d api database
+```
+
+Use the same two Compose files and environment file for later `up`, `down`,
+and `config` commands. The folder remains on the host after `down`, and the
+same project starts with its existing database and photos when brought back
+up. Give every project a separate `config` folder and API port.
+
+Do not switch an existing project from Docker volumes to these empty folders:
+it would appear to have lost its data. Make a [project backup and restore it
+into a fresh project](operations/backup-restore.md) to change storage layouts.
+To copy a `config` folder as a complete backup, stop its containers first so
+PostgreSQL and photo writes are consistent. For an online project, use the
+[backup command](operations/backup-restore.md#create-a-backup) to make a
+consistent snapshot in `config/backups/`:
+
+```sh
+mkdir -p "$project_config_dir/backups"
+COMPOSE_FILE=compose.yaml:compose.bind-mounts.yaml \
+  COMPOSE_PROJECT_NAME=meadow \
+  PROJECT_ENV_FILE="$project_config_dir/.env" \
+  ./scripts/backup-project "$project_config_dir/backups/snapshot-$(date +%Y%m%d-%H%M%S)"
+```
+
+Copy the completed snapshot and `.env` to independent storage. Do not rely on
+a copy of the live `db/` directory as a backup. Protect `.env`: it contains
+the database password and administrator secret.
+
 ## Add HTTPS and join the app
 
 If trusted users need access through a domain, point it at the server and put HTTPS in front of the API. For Caddy running on the same host, a minimal site is:
@@ -75,6 +151,10 @@ For local testing, the app can join an HTTP project if you explicitly turn on **
 
 HTTP does not encrypt photos or administrator credentials in transit. **Do not expose a local HTTP backend directly to the wider internet.** For access away from home, use Tailscale or another trusted VPN so the backend remains on a private network. Use HTTPS for a public project. Only expose a backend publicly if you understand how to secure and operate it.
 
-Keep the Docker volumes and your `.env` file. **Do not run `docker compose down -v`** on a project whose photos you need. Follow the [backup and restore guide](operations/backup-restore.md) for durable backups. The [backend guide](../backend/README.md) covers deployment and operations in more detail.
+Keep the Docker volumes or the host `config` folder, including its `.env` file.
+**Do not run `docker compose down -v`** on a project whose photos you need.
+Follow the [backup and restore guide](operations/backup-restore.md) for durable
+backups. The [backend guide](../backend/README.md) covers deployment and
+operations in more detail.
 
 For an AWS-hosted project with private S3 photos, use the [backend deployment guide](../backend/README.md). Its micro option keeps PostgreSQL on EC2; the Fargate option uses managed Aurora.

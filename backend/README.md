@@ -1,6 +1,6 @@
 # Oxbow backend
 
-One backend serves one independently owned project. For the fastest local setup, use the [repository quick start](../README.md#run-it-locally). It runs PostgreSQL and keeps the uploaded photograph bytes on a Docker volume. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
+One backend serves one independently owned project. For the fastest local setup, use the [repository quick start](../README.md#run-a-project-backend-locally). It runs PostgreSQL and keeps the uploaded photograph bytes on a Docker volume. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
 
 ## Run locally with Docker Compose
 

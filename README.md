@@ -19,9 +19,12 @@ Download the [current Android ARM64 APK](https://github.com/RemakingEden/oxbow/r
   <img src="docs/assets/showcase/project-setup.png" alt="Project screen with a URL field for joining a self-hosted project" width="250">
 </p>
 
-## Run it locally
+## Run a project backend locally
 
-Install Docker with Compose to run a project backend on your computer. Its database and photos stay in Docker volumes.
+Install Docker with Compose to run a project backend on your computer. By
+default, its database and photos stay in Docker volumes; the [self-hosting
+guide](docs/self-hosting.md#keep-project-data-in-one-host-folder) also shows how
+to store them in one host folder.
 
 1. Clone the repository and copy the example settings:
 
