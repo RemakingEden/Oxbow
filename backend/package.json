@@ -1,0 +1,38 @@
+{
+  "name": "rewilding-backend",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "test": "tsx --test src/**/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint --deny-warnings src --ignore-pattern '**/*.test.ts'",
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "migrate": "tsx src/migrate.ts",
+    "format": "prettier --write src test package.json tsconfig.json",
+    "format:check": "prettier --check src test package.json tsconfig.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-rekognition": "3.1185.0",
+    "@aws-sdk/client-s3": "3.1185.0",
+    "@fastify/multipart": "10.1.6",
+    "fastify": "5.12.7",
+    "pg": "8.23.1",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "@types/pg": "8.23.1",
+    "oxlint": "1.94.0",
+    "oxlint-tsgolint": "7.0.2008",
+    "prettier": "3.9.10",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2"
+  }
+}

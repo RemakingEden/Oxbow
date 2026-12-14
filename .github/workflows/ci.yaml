@@ -1,0 +1,110 @@
+name: Checks
+on:
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: checks-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test web/test/*.test.mjs
+      - run: node --check web/app.mjs
+      - run: docker build web
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: rewilding_test
+          POSTGRES_DB: rewilding_test
+        ports:
+          - 55439:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d rewilding_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: docker compose config --quiet
+        working-directory: .
+        env:
+          POSTGRES_PASSWORD: ci-configuration-check
+          ADMIN_SECRET: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      - name: Check local Compose photo policy
+        working-directory: .
+        env:
+          POSTGRES_PASSWORD: ci-configuration-check
+          ADMIN_SECRET: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+          UPLOAD_IMAGE_COMPRESSION: "true"
+          UPLOAD_IMAGE_MAX_EDGE: "1800"
+          UPLOAD_IMAGE_QUALITY: "90"
+          NUDITY_CHECK_ENABLED: "true"
+        run: |
+          docker compose config --format json | node -e '
+            const config = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+            const api = config.services.api.environment;
+            for (const [key, value] of Object.entries({
+              UPLOAD_IMAGE_COMPRESSION: "true",
+              UPLOAD_IMAGE_MAX_EDGE: "1800",
+              UPLOAD_IMAGE_QUALITY: "90",
+            })) {
+              if (api[key] !== value) throw new Error(`${key} was not passed to the API`);
+            }
+            if ("NUDITY_CHECK_ENABLED" in api) {
+              throw new Error("Local Compose must not claim to enable AWS moderation");
+            }
+          '
+  stabilisation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/stabilisation/requirements-test.txt
+      - run: python -m pip install -r backend/stabilisation/requirements-test.txt
+      - run: python -m pytest -q backend/stabilisation/test_align.py
+      - run: python -m unittest discover -s scripts -p 'test_*.py'
+      - run: docker build -f backend/Worker.Dockerfile backend
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test integration_test
+      - run: flutter analyze
+      - run: flutter test

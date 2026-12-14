@@ -1,0 +1,136 @@
+#!/bin/sh
+set -eu
+umask 077
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+[ -n "${COMPOSE_PROJECT_NAME:-}" ] || fail 'COMPOSE_PROJECT_NAME is required; choose the deployment explicitly'
+case "$COMPOSE_PROJECT_NAME" in *[!a-z0-9_-]*|[-_]*) fail 'Invalid COMPOSE_PROJECT_NAME' ;; esac
+[ "$#" -eq 2 ] || fail 'Usage: backup-project NEW_DIRECTORY or restore-project COMPLETED_DIRECTORY'
+action=$1
+case "$action" in backup|restore) ;; *) fail 'Unknown project maintenance action' ;; esac
+case "$2" in /*) destination=$2 ;; *) destination=$(pwd)/$2 ;; esac
+case "$destination" in *:*) fail 'Backup paths cannot contain a colon' ;; esac
+if [ "$action" = backup ]; then
+  [ ! -e "$destination" ] && [ ! -L "$destination" ] || fail 'Backup destination already exists; choose a new directory'
+  [ -d "$(dirname "$destination")" ] || fail 'Create the backup parent directory before running backup'
+else
+  [ -d "$destination" ] && [ ! -L "$destination" ] || fail 'Restore requires a completed backup directory'
+fi
+parent=$(CDPATH= cd "$(dirname "$destination")" && pwd -P)
+destination=$parent/$(basename "$destination")
+repo=$(CDPATH= cd "$(dirname "$0")/.." && pwd -P)
+cd "$repo"
+compose() { docker compose --project-name "$COMPOSE_PROJECT_NAME" --env-file "${PROJECT_ENV_FILE:-.env}" "$@"; }
+lock=$repo/.local/maintenance/$COMPOSE_PROJECT_NAME.lock
+mkdir -p "$(dirname "$lock")"
+mkdir "$lock" 2>/dev/null || fail 'Maintenance lock exists; inspect the running or interrupted operation before retrying'
+printf '%s\n' "$$ $action $COMPOSE_PROJECT_NAME" > "$lock/owner"
+resume_needed=0
+worker_resume_needed=0
+restore_started=0
+backup_created=0
+health_attempt_limit=30
+health_retry_seconds=1
+shutdown_timeout_seconds=150
+health() {
+  attempt=0
+  while [ "$attempt" -lt "$health_attempt_limit" ]; do
+    if compose exec -T api node -e '
+      const readinessTimeoutMilliseconds = 1500;
+      fetch("http://127.0.0.1:3000/health/ready", {
+        signal: AbortSignal.timeout(readinessTimeoutMilliseconds),
+      }).then(response => process.exit(response.ok ? 0 : 1))
+        .catch(() => process.exit(1));
+    ' >/dev/null 2>&1; then return 0; fi
+    attempt=$((attempt + 1))
+    sleep "$health_retry_seconds"
+  done
+  return 1
+}
+resume() {
+  if [ "$resume_needed" -eq 1 ]; then
+    compose start api && health || return 1
+    resume_needed=0
+  fi
+  if [ "$worker_resume_needed" -eq 1 ]; then
+    compose start stabilisation-worker || return 1
+    worker_resume_needed=0
+  fi
+}
+cleanup() {
+  status=$?
+  trap - EXIT HUP INT TERM
+  if ! resume; then printf '%s\n' 'Source API or worker could not be resumed; inspect it before retrying maintenance' >&2; status=1; fi
+  if [ "$status" -ne 0 ]; then
+    if [ "$action" = backup ]; then
+      if [ "$backup_created" -eq 1 ]; then rm -f "$destination/COMPLETE"; fi
+      printf '%s\n' "Backup incomplete; retained at $destination" >&2
+    else
+      if [ "$restore_started" -eq 1 ]; then compose stop --timeout "$shutdown_timeout_seconds" stabilisation-worker api >/dev/null 2>&1 || true; fi
+      printf '%s\n' 'Restore incomplete; target data retained and API not activated. Choose a fresh target or investigate explicitly.' >&2
+    fi
+  fi
+  rm -f "$lock/owner"
+  rmdir "$lock" || true
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+maintenance() {
+  service=$1
+  operation=$2
+  mode=
+  if [ "$action" = restore ]; then mode=:ro; fi
+  compose --profile maintenance run --rm --no-deps -T --user 0:0 \
+    -e "BACKUP_UID=$(id -u)" -e "BACKUP_GID=$(id -g)" -e BACKUP_PARENT_DIRECTORY=/backup-parent \
+    -v "$parent:/backup-parent:ro" -v "$destination:/backup$mode" "$service" node dist/maintenance/cli.js "$operation"
+}
+if [ "$action" = backup ]; then
+  mkdir "$destination"
+  backup_created=1
+  api_id=$(compose ps -a -q api)
+  worker_id=$(compose ps -a -q stabilisation-worker)
+  [ -n "$api_id" ] || fail 'Backup requires an existing API deployment'
+  case "$api_id" in *'
+'*) fail 'Maintenance supports one API container' ;; esac
+  case "$worker_id" in *'
+'*) fail 'Maintenance supports one worker container' ;; esac
+  compose build backup
+  compose --profile maintenance config --format json | compose --profile maintenance run --rm --no-deps -T --user 0:0 backup node dist/maintenance/cli.js deployment
+
+  if [ -n "$worker_id" ] && [ "$(docker inspect --format '{{.State.Running}}' "$worker_id")" = true ]; then
+    worker_resume_needed=1
+    compose stop --timeout "$shutdown_timeout_seconds" stabilisation-worker
+    [ "$(docker inspect --format '{{.State.Running}}' "$worker_id")" = false ] || fail 'Worker did not stop'
+    [ "$(docker inspect --format '{{.State.ExitCode}}' "$worker_id")" -eq 0 ] || fail 'Worker did not shut down cleanly; backup not sealed'
+  fi
+  if [ "$(docker inspect --format '{{.State.Running}}' "$api_id")" = true ]; then
+    resume_needed=1
+    compose stop --timeout "$shutdown_timeout_seconds" api
+    [ "$(docker inspect --format '{{.State.Running}}' "$api_id")" = false ] || fail 'API did not stop'
+    [ "$(docker inspect --format '{{.State.ExitCode}}' "$api_id")" -eq 0 ] || fail 'API did not shut down cleanly; backup not sealed'
+  fi
+  compose exec -T database pg_dump --format=custom --no-owner --no-privileges -U rewilding -d rewilding > "$destination/database.dump"
+  compose exec -T database pg_restore --list < "$destination/database.dump" > /dev/null
+  maintenance backup snapshot
+  resume
+  maintenance backup seal
+  printf '%s\n' "Backup complete: $destination"
+else
+  [ -z "$(compose ps -a -q api)" ] && [ -z "$(compose ps -a -q stabilisation-worker)" ] || fail 'Restore requires a fresh project with no API or worker container'
+  compose build restore
+  compose --profile maintenance config --format json | compose --profile maintenance run --rm --no-deps -T --user 0:0 restore node dist/maintenance/cli.js deployment
+
+  maintenance restore validate
+  compose up -d --wait --wait-timeout 60 database
+  maintenance restore preflight
+  compose exec -T database pg_restore --list < "$destination/database.dump" > /dev/null
+  compose exec -T database pg_restore --single-transaction --exit-on-error --no-owner --no-privileges -U rewilding -d rewilding < "$destination/database.dump"
+  maintenance restore install
+  restore_started=1
+  compose up -d --no-deps --build api
+  health || fail 'Restored API failed its readiness check'
+  compose up -d --no-deps --build stabilisation-worker
+  printf '%s\n' "Restore complete: $COMPOSE_PROJECT_NAME"
+fi

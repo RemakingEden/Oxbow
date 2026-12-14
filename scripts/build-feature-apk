@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+state_file="$repository_root/.local/android-feature-build-number"
+artifact_directory="$repository_root/.local/artifacts"
+artifact_path="$artifact_directory/oxbow-feature-local-arm64.apk"
+
+mkdir -p "$(dirname "$state_file")" "$artifact_directory"
+build_number="$(date +%s)"
+if [[ -f "$state_file" ]]; then
+  previous_build_number="$(cat "$state_file")"
+  if [[ ! "$previous_build_number" =~ ^[0-9]+$ ]]; then
+    echo "Invalid previous feature build number: $state_file" >&2
+    exit 1
+  fi
+  if (( build_number <= previous_build_number )); then
+    build_number=$((previous_build_number + 1))
+  fi
+fi
+if (( build_number > 2099998000 )); then
+  echo "Feature build number exceeds the supported Android range" >&2
+  exit 1
+fi
+
+(
+  cd "$repository_root/app"
+  ARTA_FEATURE_ID=local flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number "$build_number"
+)
+cp "$repository_root/app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" "$artifact_path"
+printf '%s\n' "$build_number" > "$state_file"
+echo "$artifact_path"

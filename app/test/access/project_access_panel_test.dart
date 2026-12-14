@@ -1,0 +1,182 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:rewilding_app/access/project_access_api.dart';
+import 'package:rewilding_app/access/project_access_panel.dart';
+import 'package:rewilding_app/projects/project_api.dart';
+
+import '../projects/fixtures.dart';
+import 'fixtures.dart';
+import 'test_secrets.dart';
+
+void main() {
+  late TestSecrets secrets;
+  late ProjectAccessApi api;
+  var online = true, revoked = false;
+  Completer<void>? gate;
+  setUp(() {
+    online = true;
+    revoked = false;
+    gate = null;
+    secrets = TestSecrets();
+    final client = MockClient((request) async {
+      if (!online) throw http.ClientException('offline');
+      final second = request.url.host == 'forest.example.org';
+      final installation = second ? '22222222-2222-4222-8222-222222222222' : id;
+      if (request.url.path.endsWith('/project')) {
+        return http.Response(jsonEncode(discovery(id: installation)), 200);
+      }
+      await gate?.future;
+      final token = request.headers['Authorization'];
+      if (token != null && (token != 'Bearer $secret' || revoked)) {
+        return http.Response('{}', 401);
+      }
+      return http.Response(
+        jsonEncode(
+          access(
+            installationId: installation,
+            admin: token != null,
+            create: token != null,
+          ),
+        ),
+        200,
+      );
+    });
+    api = ProjectAccessApi(ProjectApi(client, allowLocalHttp: false), client);
+  });
+  Future<void> mount(WidgetTester tester, {bool second = false}) async {
+    final p = second
+        ? project(
+            installationId: '22222222-2222-4222-8222-222222222222',
+            url: 'https://forest.example.org',
+          )
+        : project();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProjectAccessPanel(
+            key: ValueKey(p.installationId),
+            project: p,
+            api: api,
+            secrets: secrets,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('access status has its own readable accessibility label', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await mount(tester);
+      expect(
+        tester
+            .getSemantics(find.text('Visitor access'))
+            .getSemanticsData()
+            .label,
+        'Visitor access',
+      );
+    } finally {
+      semantics.dispose();
+    }
+  });
+  testWidgets('obscures input and unlocks administrator access', (
+    tester,
+  ) async {
+    await mount(tester);
+    expect(find.text('Visitor access'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).obscureText, true);
+    await tester.enterText(find.byType(TextField), secret);
+    await tester.tap(find.text('Unlock'));
+    await tester.pumpAndSettle();
+    expect(find.text('Administrator access verified'), findsOneWidget);
+    expect(await secrets.read(project()), secret);
+    expect(find.text(secret), findsNothing);
+  });
+  testWidgets('reports incorrect secrets without persisting them', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.enterText(find.byType(TextField), otherSecret);
+    await tester.tap(find.text('Unlock'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('invalid or has been revoked'), findsOneWidget);
+    expect(await secrets.read(project()), isNull);
+  });
+  testWidgets('forgetting access removes this project credential', (
+    tester,
+  ) async {
+    await secrets.write(project(), secret);
+    await mount(tester);
+    await tester.tap(find.text('Forget administrator access'));
+    await tester.pumpAndSettle();
+    expect(await secrets.read(project()), isNull);
+    expect(find.text('Administrator access verified'), findsNothing);
+  });
+  testWidgets(
+    'switching projects clears input and does not carry administrator status',
+    (tester) async {
+      await secrets.write(project(), secret);
+      await mount(tester);
+      expect(find.text('Administrator access verified'), findsOneWidget);
+      await mount(tester, second: true);
+      expect(find.text('Visitor access'), findsOneWidget);
+      expect(find.text('Administrator access verified'), findsNothing);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        isEmpty,
+      );
+    },
+  );
+  testWidgets(
+    'offline access is unverified and retains a credential for retry',
+    (tester) async {
+      await secrets.write(project(), secret);
+      online = false;
+      await mount(tester);
+      expect(find.text('Access not verified'), findsOneWidget);
+      expect(await secrets.read(project()), secret);
+      expect(find.textContaining('connection'), findsOneWidget);
+    },
+  );
+  testWidgets('checking access disables conflicting controls', (tester) async {
+    await mount(tester);
+    gate = Completer<void>();
+    await tester.enterText(find.byType(TextField), secret);
+    await tester.tap(find.text('Unlock'));
+    await tester.pump();
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Unlock'))
+          .onPressed,
+      isNull,
+    );
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled, false);
+    gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Administrator access verified'), findsOneWidget);
+  });
+  testWidgets('resuming the app rechecks and removes revoked access', (
+    tester,
+  ) async {
+    await secrets.write(project(), secret);
+    await mount(tester);
+    revoked = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Administrator access verified'), findsNothing);
+    expect(await secrets.read(project()), isNull);
+  });
+}

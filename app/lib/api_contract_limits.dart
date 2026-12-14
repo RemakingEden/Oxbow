@@ -1,0 +1,13 @@
+const maxImageBytes = 25 * 1024 * 1024;
+const maxSpotNameLength = 200;
+const maxSpotDescriptionLength = 4000;
+const maxFeedPageItems = 200;
+const maxFeedRefreshItems = 10_000;
+const maxJsonPageBytes = 256 * 1024;
+const maxProjectDetailsBytes = 64 * 1024;
+const maxAccessResponseBytes = 16 * 1024;
+const maxUploadReceiptBytes = 16 * 1024;
+const maxFirstCaptureAccuracyMetres = 25.0;
+const maxLocationAge = Duration(seconds: 30);
+const maxFutureLocationOffset = Duration(seconds: 5);
+const apiRequestTimeout = Duration(seconds: 60);

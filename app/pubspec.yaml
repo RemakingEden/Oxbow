@@ -1,0 +1,33 @@
+name: rewilding_app
+description: Same place, different time.
+publish_to: none
+version: 0.1.8+4085
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.6.0
+  sqflite: ^2.4.2
+  path: ^1.9.1
+  flutter_secure_storage: 11.2.0
+  flutter_map: 8.3.2
+  latlong2: ^0.10.1
+  url_launcher: ^6.3.3
+  crypto: 3.0.8
+  camera: 0.12.2
+  geolocator: 14.1.2
+  path_provider: 2.1.6
+  sensors_plus: 7.1.1
+  flutter_markdown_plus: ^1.0.12
+  image: ^4.5.4
+  app_links: ^7.2.2
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  sqflite_common_ffi: ^2.4.0
+flutter:
+  uses-material-design: true

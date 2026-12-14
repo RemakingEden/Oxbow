@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: $0 <adb-device-serial>" >&2
+  exit 2
+fi
+
+device_serial="$1"
+repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+apk_path="$repository_root/app/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk"
+
+if [[ ! -f "$apk_path" ]]; then
+  echo "ARM64 release APK is missing: $apk_path" >&2
+  exit 1
+fi
+
+apk_package_name="$(aapt dump badging "$apk_path" | sed -nE "s/^package: name='([^']+)' versionCode='[0-9]+'.*/\1/p")"
+apk_version_code="$(aapt dump badging "$apk_path" | sed -nE "s/^package: name='[^']+' versionCode='([0-9]+)'.*/\1/p")"
+if [[ ! "$apk_package_name" =~ ^org\.rewilding\.rewilding_app(\.feature\.[a-zA-Z0-9.]+)?$ || -z "$apk_version_code" ]]; then
+  echo "APK has an unexpected package name or no version code: $apk_path" >&2
+  exit 1
+fi
+
+installed_apk_path="$(adb -s "$device_serial" shell pm path "$apk_package_name" | sed -n 's/^package://p' | tr -d '\r' | sed -n '/\/base.apk$/p')"
+if [[ -z "$installed_apk_path" ]]; then
+  echo "App is not installed on $device_serial; no update to verify." >&2
+  exit 1
+fi
+
+temporary_directory="$(mktemp -d)"
+trap 'rm -rf "$temporary_directory"' EXIT
+adb -s "$device_serial" pull "$installed_apk_path" "$temporary_directory/installed.apk" >/dev/null
+
+installed_version_code="$(aapt dump badging "$temporary_directory/installed.apk" | sed -nE "s/^package: name='$apk_package_name' versionCode='([0-9]+)'.*/\1/p")"
+apk_certificate="$(apksigner verify --print-certs "$apk_path" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+installed_certificate="$(apksigner verify --print-certs "$temporary_directory/installed.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+
+if [[ -z "$installed_version_code" || -z "$apk_certificate" || -z "$installed_certificate" ]]; then
+  echo "Could not read the installed app or APK version and signing certificate." >&2
+  exit 1
+fi
+if [[ "$apk_certificate" != "$installed_certificate" ]]; then
+  echo "Signing certificates differ; this APK cannot update the installed app." >&2
+  exit 1
+fi
+if (( apk_version_code <= installed_version_code )); then
+  echo "APK version code $apk_version_code is not newer than installed code $installed_version_code." >&2
+  exit 1
+fi
+
+echo "Update compatible on $device_serial for $apk_package_name: version $installed_version_code -> $apk_version_code; signing certificate matches."

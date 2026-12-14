@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f6f2e8" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link rel="icon" type="image/png" href="./oxbow-mark.png" />
+    <title>Oxbow — Same place, different time.</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin="anonymous"
+      defer
+    ></script>
+    <script type="module" src="./app.mjs"></script>
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="site-header">
+        <a class="brand" href="./" aria-label="Oxbow home">oxbow<span>.</span></a>
+        <span class="tagline">Same place, different time.</span>
+        <a id="app-link" class="header-action" hidden>Get the app <span aria-hidden="true">↗</span></a>
+      </header>
+
+      <main id="main" class="main-content" aria-live="polite">
+        <section id="intro" class="intro" hidden>
+          <div class="eyebrow">The living record</div>
+          <h1>See how a place changes.</h1>
+          <p>Open a project to explore its spots and photographs over time.</p>
+          <form id="project-form" class="project-form">
+            <label for="project-input">Project URL</label>
+            <div class="input-row">
+              <input id="project-input" type="url" inputmode="url" autocomplete="url" placeholder="https://project.example.org" required />
+              <button class="primary-button" type="submit">Explore project <span aria-hidden="true">→</span></button>
+            </div>
+          </form>
+        </section>
+
+        <section id="status-panel" class="status-panel" hidden>
+          <div id="status-icon" class="status-icon" aria-hidden="true">◌</div>
+          <h1 id="status-title">Opening project…</h1>
+          <p id="status-message">Connecting to this project.</p>
+          <a id="status-map-link" class="text-link" hidden>Back to the map →</a>
+        </section>
+
+        <section id="map-view" class="view" hidden>
+          <div class="view-heading">
+            <div>
+              <div class="eyebrow">Explore a project</div>
+              <h1 id="map-project-name"></h1>
+              <p class="subheading">Select a spot to see its photographs over time.</p>
+              <div class="app-handoff"><a id="map-open-app" class="open-app-button">Open in app →</a><span>Installing? Return to this page afterwards.</span></div>
+            </div>
+            <div id="spot-count" class="count-pill"></div>
+          </div>
+          <div class="map-card">
+            <div id="map" role="application" aria-label="Project spot map"></div>
+            <div class="map-footer">
+              <span id="map-attribution"></span>
+              <span id="map-loading"></span>
+            </div>
+          </div>
+          <div id="spot-list" class="spot-list" aria-label="Spots in this project"></div>
+        </section>
+
+        <section id="spot-view" class="view" hidden>
+          <div class="spot-heading">
+            <a id="back-to-map" class="back-link"><span aria-hidden="true">←</span> Back to map</a>
+            <div class="eyebrow">A spot through time</div>
+            <h1 id="spot-name"></h1>
+            <p id="spot-project-name" class="subheading"></p>
+            <div class="app-handoff"><a id="spot-open-app" class="open-app-button">Open in app →</a><span>Installing? Return to this page afterwards.</span></div>
+          </div>
+          <div class="photo-card">
+            <div id="photo-stage" class="photo-stage">
+              <img id="photo-earlier" alt="" draggable="false" />
+              <img id="photo-later" alt="" draggable="false" />
+              <div id="photo-placeholder" class="photo-placeholder">Opening photographs…</div>
+            </div>
+            <div class="photo-controls">
+              <div class="photo-meta">
+                <div>
+                  <span id="photo-date" class="photo-date"></span>
+                  <span id="photo-number" class="photo-number"></span>
+                </div>
+                <span class="read-only-label">Photographs over time</span>
+              </div>
+              <input id="photo-slider" class="photo-slider" type="range" min="0" max="0" step="0.01" value="0" aria-label="Move through photographs" disabled />
+              <div class="range-labels"><span>First photo</span><span>Latest photo</span></div>
+              <div id="loading-progress" class="loading-progress" hidden>
+                <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+                <p id="progress-label">Loading photographs…</p>
+              </div>
+              <p id="alignment-note" class="alignment-note" hidden></p>
+              <p id="photo-error" class="photo-error" hidden></p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <span>Oxbow &nbsp;·&nbsp; Same place, different time.</span>
+        <span>Photos belong to their project.</span>
+      </footer>
+    </div>
+  </body>
+</html>

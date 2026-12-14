@@ -1,0 +1,92 @@
+services:
+  api:
+    build: ./backend
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-3000}:3000"
+    environment: &project-environment
+      DATABASE_URL: postgres://rewilding:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@database:5432/rewilding
+      PHOTO_DIRECTORY: /app/data/photos
+      PHOTO_STORAGE: ${PHOTO_STORAGE:-filesystem}
+      PROJECT_DAILY_UPLOAD_COUNT: ${PROJECT_DAILY_UPLOAD_COUNT:-0}
+      PROJECT_DAILY_UPLOAD_BYTES: ${PROJECT_DAILY_UPLOAD_BYTES:-0}
+      SPOT_DAILY_UPLOAD_COUNT: ${SPOT_DAILY_UPLOAD_COUNT:-0}
+      SPOT_DAILY_UPLOAD_BYTES: ${SPOT_DAILY_UPLOAD_BYTES:-0}
+      SPOT_MIN_PUBLICATION_INTERVAL_SECONDS: ${SPOT_MIN_PUBLICATION_INTERVAL_SECONDS:-3600}
+      SPOT_REMOVAL_DAYS: ${SPOT_REMOVAL_DAYS:-30}
+      UPLOAD_IMAGE_COMPRESSION: ${UPLOAD_IMAGE_COMPRESSION:-false}
+      UPLOAD_IMAGE_MAX_EDGE: ${UPLOAD_IMAGE_MAX_EDGE:-2560}
+      UPLOAD_IMAGE_QUALITY: ${UPLOAD_IMAGE_QUALITY:-85}
+      DISPLAY_IMAGE_COMPRESSION: ${DISPLAY_IMAGE_COMPRESSION:-false}
+      DISPLAY_IMAGE_MAX_EDGE: ${DISPLAY_IMAGE_MAX_EDGE:-1600}
+      DISPLAY_IMAGE_QUALITY: ${DISPLAY_IMAGE_QUALITY:-80}
+      S3_BUCKET: ${S3_BUCKET:-}
+      AWS_REGION: ${AWS_REGION:-}
+      ADMIN_SECRET: ${ADMIN_SECRET:?Set ADMIN_SECRET in .env}
+      PROJECT_NAME: ${PROJECT_NAME:-Oxbow Project}
+      ALLOW_VISITOR_SPOT_CREATION: ${ALLOW_VISITOR_SPOT_CREATION:-false}
+      MAP_TILE_URL: ${MAP_TILE_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+      MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-© OpenStreetMap contributors}
+      STABILISATION_ENABLED: ${STABILISATION_ENABLED:-false}
+      STABILISATION_METHODS: ${STABILISATION_METHODS:-sift_similarity}
+      STABILISATION_DEFAULT: ${STABILISATION_DEFAULT:-original}
+      STABILISATION_ONLY_DEFAULT: ${STABILISATION_ONLY_DEFAULT:-false}
+    volumes:
+      - photos:/app/data/photos
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  stabilisation-worker:
+    build:
+      context: ./backend
+      dockerfile: Worker.Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      DATABASE_URL: postgres://rewilding:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@database:5432/rewilding
+      PHOTO_DIRECTORY: /app/data/photos
+      STABILISATION_ENABLED: ${STABILISATION_ENABLED:-false}
+      STABILISATION_METHODS: ${STABILISATION_METHODS:-sift_similarity}
+      STABILISATION_DEFAULT: ${STABILISATION_DEFAULT:-original}
+      STABILISATION_ONLY_DEFAULT: ${STABILISATION_ONLY_DEFAULT:-false}
+    volumes:
+      - photos:/app/data/photos
+    depends_on:
+      api:
+        condition: service_healthy
+  backup: &maintenance-service
+    profiles: [maintenance]
+    build: ./backend
+    user: "0:0"
+    environment: *project-environment
+    volumes:
+      - photos:/app/data/photos:ro
+    command: [node, dist/maintenance/cli.js]
+  restore:
+    <<: *maintenance-service
+    volumes:
+      - photos:/app/data/photos
+
+  database:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rewilding
+      POSTGRES_DB: rewilding
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rewilding -d rewilding"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  database:
+  photos:

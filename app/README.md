@@ -1,0 +1,24 @@
+# Oxbow mobile app
+
+Setup, development checks and deployment instructions are in the [repository README](../README.md).
+For code changes, read the [app data-flow guide](docs/data-flow.md) to follow a
+photo from camera to local storage, upload, and the published slider. Find the
+nearest tests in the [repository map](../docs/repository-map.md).
+
+## Project connections and spot photos
+
+The Projects form accepts HTTPS addresses by default. **Allow insecure HTTP** is an explicit choice for one join and resets after a successful connection. An HTTP project sends photos and administrator access without transport encryption; use it only with a project you trust. Saved HTTP projects can still refresh and upload. QR and app links continue to require HTTPS. See the [private local backend guidance](../docs/self-hosting.md#keep-a-local-project-private) before using HTTP on a phone.
+
+On a spot, choose a stabilisation method to show **Only stabilised photos**. When enabled, the slider keeps the reference photo and repeats whose selected method has a ready stabilised image. Photos still processing, failed, or saved only on the phone are hidden from the slider until ready or until the switch is off. Choosing **Original** shows every photo without changing the saved filter choice. Project operators set the initial switch state with `STABILISATION_ONLY_DEFAULT` in the [backend settings](../backend/README.md); the example leaves it off. After someone changes the switch, their choice applies to every project and survives app restarts.
+
+## Project links
+
+The Android app accepts `oxbow://open` links with a URL-encoded HTTPS `projectUrl` and optional `spotId` UUID. Older `arta://open` links still work. A saved project opens its map or spot directly. For a new project, Oxbow shows its name and server address and asks before saving it. The linked spot opens after confirmation; a map link returns to the map.
+
+For example, after installing the app on an emulator, run:
+
+```sh
+adb shell am start -a android.intent.action.VIEW -d 'oxbow://open?projectUrl=https%3A%2F%2Fphotos.example.org'
+```
+
+The [web viewer](../web/README.md) makes these links from its **Open in app** button. Scanning a website QR currently opens the viewer; tap **Open in app** to hand the destination to an installed app. A direct APK install cannot automatically pass a previously viewed web link to the app, so return to the viewer after installing and tap that button. The parser also accepts the viewer's HTTPS link format for a future Play Store flow. Opening a scanned website QR directly in the installed app requires a chosen website domain, a verified Android App Link, and an asset links file. Passing the link through a Play Store install requires Install Referrer integration when the store listing is set up.

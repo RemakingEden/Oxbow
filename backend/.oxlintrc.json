@@ -1,0 +1,14 @@
+{
+  "options": {
+    "typeAware": true
+  },
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": [
+      "error",
+      { "checksVoidReturn": false }
+    ],
+    "typescript/no-unsafe-assignment": "error",
+    "eslint/no-unused-vars": "error"
+  }
+}

@@ -1,0 +1,13 @@
+.git
+.local
+.env
+.env.*
+app
+infra
+docs
+api
+backend/node_modules
+backend/dist
+backend/data
+**/.terraform
+**/*.log

@@ -1,0 +1,1501 @@
+openapi: 3.1.0
+info:
+  title: Oxbow Project API
+  version: 0.7.0
+  description: >-
+    Public project discovery, spot summary, spot history, alignment status,
+    display image, and stabilised image GET responses allow cross-origin browser
+    reads. Matching OPTIONS preflights allow GET with the
+    X-Rewilding-Installation header. Administrator routes and write methods do
+    not permit cross-origin browser access.
+paths:
+  /api/v1/staged-photos/{uuid}:
+    put:
+      operationId: stageReviewPhotograph
+      summary: Temporarily stage one original JPEG for alignment review
+      description: >-
+        The client chooses a fresh UUIDv4 and keeps it for retries and cancellation.
+        Identical retries are accepted; reuse for different bytes or metadata is
+        rejected. A repeat requires an existing reference in the named spot.
+        Staging does not require an administrator credential and never publishes
+        an observation or modifies an original. The final new-spot upload still
+        checks spot-creation permission. Visitor photos are checked for explicit
+        nudity before staging. A flagged photo is rejected without retaining bytes.
+        Administrators may supply their bearer token to bypass this check.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: uuid
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [metadata, image]
+              properties:
+                metadata:
+                  $ref: "#/components/schemas/ReviewMetadata"
+                image:
+                  type: string
+                  format: binary
+                  description: Unmodified JPEG, maximum 26214400 bytes
+            encoding:
+              metadata:
+                contentType: application/json
+              image:
+                contentType: image/jpeg
+      responses:
+        "200":
+          description: Review stage accepted, including an identical retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewStatus"
+        "400":
+          description: Invalid UUIDv4, metadata, or multipart layout
+        "404":
+          description: Reference photograph does not belong to the spot
+        "409":
+          description: Installation changed or review UUID conflicts/canceled
+        "410":
+          description: Target spot has been marked or permanently removed
+        "413":
+          description: Image exceeds 25 MiB
+        "429":
+          $ref: "#/components/responses/DailyUploadLimit"
+        "415":
+          description: Use multipart/form-data with one image/jpeg
+        "422":
+          description: JPEG facts do not match, or photo was flagged (code photo_flagged)
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    delete:
+      operationId: cancelReviewPhotograph
+      summary: Delete only a temporary staged review copy
+      description: >-
+        No administrator credential or second token is required. Existing,
+        canceled, expired, and unknown UUIDs all return 204. This route can
+        only remove review staging data, never a published original.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: uuid
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      responses:
+        "204":
+          description: Review canceled or already absent
+        "400":
+          description: Invalid UUIDv4
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/staged-photos/{uuid}/status:
+    get:
+      operationId: readReviewStatus
+      summary: Read alignment results for one staged review
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: uuid
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      responses:
+        "200":
+          description: Current enabled-method outcomes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReviewStatus"
+        "400":
+          description: Invalid UUIDv4
+        "404":
+          description: Review unknown, canceled, or expired
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/staged-photos/{uuid}/confirm:
+    post:
+      operationId: confirmStagedPhotograph
+      summary: Promote a staged original without sending its JPEG again
+      description: >-
+        Confirms the full frozen capture metadata against the staged UUIDv4,
+        installation, spot and original checksum. Completed review alignment
+        results are reused; unfinished methods continue after confirmation.
+        Identical retries return the saved upload receipt. New spot creation
+        still requires its normal administrator permission when visitor spot
+        creation is disabled. A confirmed review can no longer be canceled as
+        a published photograph. Visitor confirmation repeats the mandatory
+        photo check; a flagged stage is canceled and its bytes removed.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: uuid
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [spotId, metadata]
+              properties:
+                spotId:
+                  $ref: "#/components/schemas/ClientId"
+                metadata:
+                  oneOf:
+                    - $ref: "#/components/schemas/CaptureMetadata"
+                    - $ref: "#/components/schemas/RepeatCaptureMetadata"
+      responses:
+        "200":
+          description: Durable published or processing observation receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadReceipt"
+        "400":
+          description: Invalid identifier or confirmation metadata
+        "403":
+          description: New spot creation is not allowed
+        "404":
+          description: Stage missing, canceled, or expired
+        "409":
+          description: Stage, spot or observation conflicts with frozen capture facts
+        "410":
+          description: Target spot has been marked or permanently removed
+        "429":
+          $ref: "#/components/responses/UploadRateLimit"
+        "422":
+          description: Photo was flagged (code photo_flagged)
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/project:
+    get:
+      operationId: discoverProject
+      summary: Read the installation identity and public project configuration
+      responses:
+        "200":
+          description: Project discovery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/access:
+    get:
+      operationId: checkProjectAccess
+      summary: Resolve current visitor or administrator permissions
+      parameters:
+        - in: header
+          name: X-Rewilding-Installation
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - {}
+        - administratorSecret: []
+      responses:
+        "200":
+          description: Current access
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [installationId, isAdministrator, canCreateSpots]
+                properties:
+                  installationId:
+                    type: string
+                    format: uuid
+                  isAdministrator:
+                    type: boolean
+                  canCreateSpots:
+                    type: boolean
+        "400":
+          description: Installation header is required
+        "401":
+          description: Supplied administrator credential is invalid or revoked
+        "409":
+          description: Project identity changed; reconnect before continuing
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/spots:
+    get:
+      operationId: listPublishedSpots
+      summary: Page through active completed project spots
+      description: >-
+        UUID-ordered keyset pagination. Refresh to discover concurrent insertions
+        earlier than the current cursor. Pending baselines are hidden. Summaries
+        describe completed records; detail and image reads verify original storage.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: query
+          name: after
+          schema:
+            $ref: "#/components/schemas/ClientId"
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 200
+      responses:
+        "200":
+          description: Completed spot page
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [installationId, spots, nextCursor]
+                properties:
+                  installationId:
+                    type: string
+                    format: uuid
+                  spots:
+                    type: array
+                    maxItems: 200
+                    items:
+                      $ref: "#/components/schemas/SpotSummary"
+                  nextCursor:
+                    anyOf:
+                      - $ref: "#/components/schemas/ClientId"
+                      - type: "null"
+                    description: Last returned spot ID if another page exists
+        "400":
+          description: Missing installation header or invalid pagination
+        "401":
+          description: Supplied administrator credential is invalid
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/removed-spots:
+    get:
+      operationId: listRemovedSpots
+      summary: Page through marked spots for a verified administrator
+      security:
+        - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: query
+          name: after
+          schema:
+            $ref: "#/components/schemas/ClientId"
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+      responses:
+        "200":
+          description: Marked spots still within their restore window
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemovedSpotPage"
+        "400":
+          description: Invalid query or missing installation identity
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/spots/{spotId}/remove:
+    parameters:
+      - $ref: "#/components/parameters/Installation"
+      - in: path
+        name: spotId
+        required: true
+        schema:
+          $ref: "#/components/schemas/ClientId"
+    post:
+      operationId: markSpotForRemoval
+      summary: Hide an active spot and start its configured restore window
+      security:
+        - administratorSecret: []
+      responses:
+        "200":
+          description: Authoritative removal deadline; identical retries retain it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RemovedSpot"
+        "400":
+          description: Invalid spot identifier or missing installation identity
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "404":
+          description: Spot not found
+        "409":
+          description: Spot upload is still in progress or installation identity changed
+        "410":
+          description: Permanent removal already started
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/spots/{spotId}/restore:
+    parameters:
+      - $ref: "#/components/parameters/Installation"
+      - in: path
+        name: spotId
+        required: true
+        schema:
+          $ref: "#/components/schemas/ClientId"
+    post:
+      operationId: restoreRemovedSpot
+      summary: Restore a marked spot before its deadline
+      security:
+        - administratorSecret: []
+      responses:
+        "200":
+          description: Spot restored; repeated restore is safe
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [spotId, restored]
+                properties:
+                  spotId:
+                    $ref: "#/components/schemas/ClientId"
+                  restored:
+                    const: true
+        "400":
+          description: Invalid spot identifier or missing installation identity
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "404":
+          description: Spot not found
+        "409":
+          description: Installation identity changed
+        "410":
+          description: Restore deadline passed or permanent removal began
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/spots/{spotId}/purge:
+    parameters:
+      - $ref: "#/components/parameters/Installation"
+      - in: path
+        name: spotId
+        required: true
+        schema:
+          $ref: "#/components/schemas/ClientId"
+    post:
+      operationId: permanentlyRemoveSpot
+      summary: Irreversibly hide a marked spot and request immediate cleanup
+      security:
+        - administratorSecret: []
+      responses:
+        "200":
+          description: Cleanup accepted or already completed; file deletion continues in the background
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [spotId, purging]
+                properties:
+                  spotId:
+                    $ref: "#/components/schemas/ClientId"
+                  purging:
+                    const: true
+        "400":
+          description: Invalid spot identifier or missing installation identity
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "404":
+          description: Spot not found
+        "409":
+          description: Mark the spot first, or installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/spots/{spotId}/observations/{observationId}:
+    parameters:
+      - $ref: "#/components/parameters/Installation"
+      - in: path
+        name: spotId
+        required: true
+        schema:
+          $ref: "#/components/schemas/ClientId"
+      - in: path
+        name: observationId
+        required: true
+        schema:
+          $ref: "#/components/schemas/ClientId"
+    delete:
+      operationId: permanentlyRemovePhotograph
+      summary: Permanently delete a repeat photograph from an active spot
+      description: >-
+        Administrator-only. The first photograph cannot be deleted separately.
+        A successful request removes the original and derived images and leaves
+        an ID tombstone so an old upload cannot recreate the photograph.
+        If storage cleanup fails, the photograph is immediately hidden and
+        cleanup retries automatically.
+      security:
+        - administratorSecret: []
+      responses:
+        "204":
+          description: Photograph deleted or already deleted
+        "400":
+          description: Invalid identifier or missing installation identity
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "404":
+          description: Spot or photograph not found
+        "409":
+          description: First photograph cannot be deleted, photograph is processing, or installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/spots/{spotId}:
+    parameters:
+      - $ref: "#/components/parameters/Installation"
+      - in: path
+        name: spotId
+        required: true
+        schema:
+          $ref: "#/components/schemas/ClientId"
+    put:
+      operationId: createSpotBaseline
+      summary: Store a spot and its immutable first original photograph
+      description: >-
+        Send metadata first, then exactly one image. Permission is checked on every
+        attempt. Identical retries return the same receipt; conflicting IDs return
+        409. Acknowledgement follows synced file publication and database completion.
+        Offline capture timestamps are validated relative to their location reading.
+        Visitor photos are checked for explicit nudity before publication;
+        administrators bypass this check.
+      security:
+        - {}
+        - administratorSecret: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [metadata, image]
+              properties:
+                metadata:
+                  $ref: "#/components/schemas/CaptureMetadata"
+                image:
+                  type: string
+                  format: binary
+                  description: Original JPEG, at most 26214400 bytes; filename is ignored
+            encoding:
+              metadata:
+                contentType: application/json
+              image:
+                contentType: image/jpeg
+      responses:
+        "200":
+          description: Durable complete baseline, including identical retries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadReceipt"
+        "400":
+          description: Invalid metadata, identifiers, multipart layout, or missing installation header
+        "401":
+          description: Supplied administrator secret is invalid or revoked
+        "403":
+          description: Visitors cannot create spots on this deployment
+        "409":
+          description: Installation identity changed or IDs already contain different content
+        "410":
+          description: This spot ID has been permanently removed
+        "413":
+          description: Image exceeds 25 MiB
+        "429":
+          $ref: "#/components/responses/DailyUploadLimit"
+        "415":
+          description: Use multipart/form-data with an image/jpeg file
+        "422":
+          description: JPEG facts do not match, or photo was flagged (code photo_flagged)
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    get:
+      operationId: readSpotBaseline
+      summary: Read an active completed spot and its original capture metadata
+      description: Marked spots are available only with verified administrator access until their restore deadline.
+      responses:
+        "200":
+          description: Verified complete spot baseline
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [metadata, receipt]
+                properties:
+                  metadata:
+                    $ref: "#/components/schemas/CaptureMetadata"
+                  receipt:
+                    $ref: "#/components/schemas/UploadReceipt"
+        "400":
+          description: Missing installation header or invalid identifier
+        "401":
+          description: Supplied credential is invalid
+        "404":
+          description: No completed spot with this ID
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/spots/{spotId}/description:
+    parameters:
+      - $ref: "#/components/parameters/Installation"
+      - in: path
+        name: spotId
+        required: true
+        schema:
+          $ref: "#/components/schemas/ClientId"
+    get:
+      operationId: readSpotDescription
+      summary: Read the current Markdown description of a completed spot
+      responses:
+        "200":
+          description: Current description and revision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpotDescription"
+        "400":
+          description: Missing installation header or invalid spot ID
+        "404":
+          description: Spot missing or incomplete
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+    put:
+      operationId: updateSpotDescription
+      summary: Update a spot description with administrator access
+      security:
+        - administratorSecret: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [descriptionMarkdown, expectedRevision]
+              properties:
+                descriptionMarkdown:
+                  type: string
+                  maxLength: 4000
+                expectedRevision:
+                  type: integer
+                  minimum: 0
+      responses:
+        "200":
+          description: Saved description and new revision
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpotDescription"
+        "400":
+          description: Invalid ID, body or description length
+        "401":
+          description: Administrator credential invalid or revoked
+        "403":
+          description: Administrator access required
+        "404":
+          description: Spot missing or incomplete
+        "409":
+          description: Installation identity changed or description revision changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/spots/{spotId}/observations:
+    get:
+      operationId: listSpotObservations
+      summary: Read completed photographs of one active spot
+      description: >-
+        Ordered by capture timestamp, then observation UUID, oldest first.
+        Marked spots require verified administrator access until their restore deadline.
+        The cursor is a completed observation ID in this spot. Refresh from the
+        start to discover late uploads before the cursor. Compact summaries do
+        not verify every original; image reads verify stored bytes. The app
+        limits a refresh to 60 seconds/10,000 entries and each JSON page to 256 KiB.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: spotId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+        - in: query
+          name: after
+          schema:
+            $ref: "#/components/schemas/ClientId"
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 200
+      responses:
+        "200":
+          description: Completed observations in capture-time order
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [installationId, spotId, referenceObservationId, observations, nextCursor]
+                properties:
+                  installationId:
+                    $ref: "#/components/schemas/ClientId"
+                  spotId:
+                    $ref: "#/components/schemas/ClientId"
+                  referenceObservationId:
+                    $ref: "#/components/schemas/ClientId"
+                  observations:
+                    type: array
+                    maxItems: 200
+                    items:
+                      $ref: "#/components/schemas/ObservationSummary"
+                  nextCursor:
+                    type: [string, "null"]
+                    format: uuid
+        "400":
+          description: Invalid ID, query, cursor or missing installation header
+        "404":
+          description: Parent spot is missing or incomplete
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/spots/{spotId}/stabilisation:
+    get:
+      operationId: listSpotStabilisation
+      summary: Read current alignment results for visible photographs
+      description: >-
+        This mutable status feed is paginated by observation UUID. Pending new
+        photographs are omitted until their required methods finish or time out.
+        A ready result is available at the stabilised image endpoint. Originals
+        remain available regardless of a method failure.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: spotId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+        - in: query
+          name: after
+          schema:
+            $ref: "#/components/schemas/ClientId"
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 200
+      responses:
+        "200":
+          description: Current method states for visible observations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StabilisationStatusPage"
+        "400":
+          description: Invalid query or installation header
+        "404":
+          description: Spot not found
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/spots/{spotId}/observations/{observationId}:
+    put:
+      operationId: appendRepeatPhotograph
+      summary: Append a visitor photograph to an existing completed spot
+      description: >-
+        No administrator credential is needed, even if visitor spot creation is
+        disabled. Metadata first, then one original JPEG. Reference ID, spot name
+        and fixed coordinates must match the immutable baseline. The URL observation
+        ID must match metadata. Identical retries return the same complete receipt;
+        conflicting reuse across baseline and repeat observations returns 409.
+        Visitor photos are checked for explicit nudity; administrators bypass.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: spotId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+        - in: path
+          name: observationId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [metadata, image]
+              properties:
+                metadata:
+                  $ref: "#/components/schemas/RepeatCaptureMetadata"
+                image:
+                  type: string
+                  format: binary
+                  description: Original JPEG, maximum 26214400 bytes
+            encoding:
+              metadata:
+                contentType: application/json
+              image:
+                contentType: image/jpeg
+      responses:
+        "200":
+          description: Durable appended observation, including identical retry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadReceipt"
+        "400":
+          description: Invalid IDs, metadata/location status or multipart layout
+        "401":
+          description: Supplied credential is invalid
+        "404":
+          description: Parent spot is missing or not complete
+        "409":
+          description: Installation, immutable reference or observation ID conflicts
+        "410":
+          description: Spot has been marked or permanently removed
+        "413":
+          description: Image exceeds 25 MiB
+        "429":
+          $ref: "#/components/responses/UploadRateLimit"
+        "415":
+          description: Use multipart/form-data with one image/jpeg
+        "422":
+          description: JPEG facts do not match, or photo was flagged (code photo_flagged)
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/observations/{observationId}/display-image:
+    get:
+      operationId: readObservationDisplayImage
+      summary: Read a smaller JPEG for viewing when configured
+      description: >-
+        This endpoint returns the verified original when display compression is
+        disabled or conversion fails. The original photograph never changes.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: observationId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      responses:
+        "200":
+          description: JPEG display image with SHA-256 and byte length headers
+          headers:
+            X-Arta-Image-SHA256:
+              schema:
+                type: string
+                pattern: "^[a-f0-9]{64}$"
+            Content-Length:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Invalid observation ID or installation header
+        "404":
+          description: Observation not found
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/observations/{observationId}/image:
+    get:
+      operationId: readObservationOriginal
+      summary: Read an unchanged completed JPEG original
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: observationId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      responses:
+        "200":
+          description: Checksum-verified original JPEG; no-store and nosniff headers
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Missing installation header or invalid identifier
+        "401":
+          description: Supplied credential is invalid
+        "404":
+          description: No completed observation with this ID
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/observations/{observationId}/publication:
+    get:
+      operationId: readObservationPublication
+      summary: Check whether an acknowledged upload is visible in the timeline
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: observationId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      responses:
+        "200":
+          description: Current publication state; no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [installationId, observationId, publicationState]
+                properties:
+                  installationId:
+                    $ref: "#/components/schemas/ClientId"
+                  observationId:
+                    $ref: "#/components/schemas/ClientId"
+                  publicationState:
+                    type: string
+                    enum: [processing, visible]
+        "400":
+          description: Invalid observation identifier or installation header
+        "404":
+          description: Observation missing or incomplete
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/observations/{observationId}/stabilised/{method}/image:
+    get:
+      operationId: readStabilisedImage
+      summary: Read a checksum-verified full-resolution aligned image
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: observationId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+        - in: path
+          name: method
+          required: true
+          schema:
+            $ref: "#/components/schemas/StabilisationMethod"
+        - in: query
+          name: format
+          schema:
+            type: string
+            enum: [webp]
+          description: Request a WebP quality 90 viewing copy with transparency; the stored aligned PNG is unchanged
+      responses:
+        "200":
+          description: Verified RGBA PNG or WebP viewing copy with transparent alignment borders; WebP includes X-Arta-Image-SHA256; no-store and nosniff
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "400":
+          description: Invalid observation identifier or installation header
+        "404":
+          description: Method disabled, result unavailable, or observation hidden
+        "409":
+          description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /health/ready:
+    get:
+      operationId: readiness
+      summary: Check database connectivity
+      responses:
+        "200":
+          description: Ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: ready
+        "503":
+          $ref: "#/components/responses/Unavailable"
+components:
+  parameters:
+    Installation:
+      in: header
+      name: X-Rewilding-Installation
+      required: true
+      schema:
+        type: string
+        format: uuid
+  securitySchemes:
+    administratorSecret:
+      type: http
+      scheme: bearer
+      description: Per-deployment shared administrator secret; never send to a different backend
+  responses:
+    UploadRateLimit:
+      description: Daily upload limit or minimum interval between published visitor photos at this spot; verified administrators bypass these limits
+      headers:
+        Retry-After:
+          description: Seconds until another visitor photo may be published or the next UTC day
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              code:
+                type: string
+                enum: [spot_cooldown]
+                description: Present when the per-spot publication interval is active
+              error:
+                type: string
+    DailyUploadLimit:
+      description: Daily project or spot upload limit reached; retry after the next UTC midnight
+      headers:
+        Retry-After:
+          description: Seconds until the next UTC day
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: string
+    Unavailable:
+      description: Backend is temporarily unavailable; retry later
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                const: Project temporarily unavailable
+  schemas:
+    StabilisationMethod:
+      type: string
+      enum: [sift_similarity, ecc_rigid, sift_perspective]
+    StabilisationStatusPage:
+      type: object
+      additionalProperties: false
+      required: [installationId, spotId, methods, defaultMethod, observations, nextCursor]
+      properties:
+        installationId:
+          $ref: "#/components/schemas/ClientId"
+        spotId:
+          $ref: "#/components/schemas/ClientId"
+        methods:
+          type: array
+          items:
+            $ref: "#/components/schemas/StabilisationMethod"
+        defaultMethod:
+          type: string
+          enum: [original, sift_similarity, ecc_rigid, sift_perspective]
+        observations:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [observationId, methods]
+            properties:
+              observationId:
+                $ref: "#/components/schemas/ClientId"
+              methods:
+                type: object
+                additionalProperties:
+                  type: object
+                  additionalProperties: false
+                  required: [state, version, generation, checksum, failureCode]
+                  properties:
+                    state:
+                      type: string
+                      enum: [ready, failed, processing]
+                    version:
+                      type: integer
+                    generation:
+                      type: integer
+                    checksum:
+                      type: [string, "null"]
+                    failureCode:
+                      type: [string, "null"]
+        nextCursor:
+          type: [string, "null"]
+          format: uuid
+    RepeatCaptureMetadata:
+      type: object
+      additionalProperties: false
+      required: [observationId, name, capturedAt, timezoneOffsetMinutes, position, settings, heading, tilt, sensorStatus, image, referenceObservationId, spotPosition, locationStatus]
+      properties:
+        observationId:
+          $ref: "#/components/schemas/CaptureMetadata/properties/observationId"
+        name:
+          $ref: "#/components/schemas/CaptureMetadata/properties/name"
+        capturedAt:
+          $ref: "#/components/schemas/CaptureMetadata/properties/capturedAt"
+        timezoneOffsetMinutes:
+          $ref: "#/components/schemas/CaptureMetadata/properties/timezoneOffsetMinutes"
+        settings:
+          $ref: "#/components/schemas/CaptureMetadata/properties/settings"
+        heading:
+          $ref: "#/components/schemas/CaptureMetadata/properties/heading"
+        tilt:
+          $ref: "#/components/schemas/CaptureMetadata/properties/tilt"
+        sensorStatus:
+          $ref: "#/components/schemas/CaptureMetadata/properties/sensorStatus"
+        image:
+          $ref: "#/components/schemas/CaptureMetadata/properties/image"
+        referenceObservationId:
+          $ref: "#/components/schemas/ClientId"
+        spotPosition:
+          type: object
+          additionalProperties: false
+          required: [latitude, longitude]
+          properties:
+            latitude:
+              type: number
+              minimum: -90
+              maximum: 90
+            longitude:
+              type: number
+              minimum: -180
+              maximum: 180
+        locationStatus:
+          enum: [available, unavailable]
+        position:
+          anyOf:
+            - type: "null"
+            - type: object
+              additionalProperties: false
+              required: [latitude, longitude, accuracy, measuredAt]
+              properties:
+                latitude:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  type: number
+                  minimum: -180
+                  maximum: 180
+                accuracy:
+                  type: number
+                  minimum: 0
+                measuredAt:
+                  $ref: "#/components/schemas/CaptureTimestamp"
+          description: Actual fresh capture reading, or null; never substitute the fixed spot position
+      allOf:
+        - if:
+            properties:
+              locationStatus:
+                const: unavailable
+          then:
+            properties:
+              position:
+                type: "null"
+          else:
+            properties:
+              position:
+                type: object
+    ObservationSummary:
+      type: object
+      additionalProperties: false
+      required: [observationId, capturedAt, receivedAt, image]
+      properties:
+        observationId:
+          $ref: "#/components/schemas/ClientId"
+        capturedAt:
+          $ref: "#/components/schemas/CaptureTimestamp"
+        receivedAt:
+          $ref: "#/components/schemas/CaptureTimestamp"
+        image:
+          $ref: "#/components/schemas/CaptureMetadata/properties/image"
+    SpotSummary:
+      type: object
+      additionalProperties: false
+      required: [spotId, observationId, name, position, capturedAt, image]
+      properties:
+        spotId:
+          $ref: "#/components/schemas/ClientId"
+        observationId:
+          $ref: "#/components/schemas/ClientId"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        position:
+          type: object
+          additionalProperties: false
+          required: [latitude, longitude]
+          properties:
+            latitude:
+              type: number
+              minimum: -90
+              maximum: 90
+            longitude:
+              type: number
+              minimum: -180
+              maximum: 180
+        capturedAt:
+          $ref: "#/components/schemas/CaptureTimestamp"
+        image:
+          $ref: "#/components/schemas/CaptureMetadata/properties/image"
+    RemovedSpot:
+      type: object
+      additionalProperties: false
+      required: [spotId, observationId, name, position, capturedAt, image, recycledAt, purgeAfter]
+      properties:
+        spotId:
+          $ref: "#/components/schemas/ClientId"
+        observationId:
+          $ref: "#/components/schemas/ClientId"
+        name:
+          type: string
+        position:
+          $ref: "#/components/schemas/SpotSummary/properties/position"
+        capturedAt:
+          $ref: "#/components/schemas/CaptureTimestamp"
+        image:
+          $ref: "#/components/schemas/CaptureMetadata/properties/image"
+        recycledAt:
+          type: string
+          format: date-time
+        purgeAfter:
+          type: string
+          format: date-time
+    RemovedSpotPage:
+      type: object
+      additionalProperties: false
+      required: [installationId, spots, nextCursor]
+      properties:
+        installationId:
+          $ref: "#/components/schemas/ClientId"
+        spots:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/RemovedSpot"
+        nextCursor:
+          anyOf:
+            - $ref: "#/components/schemas/ClientId"
+            - type: "null"
+    ReviewMetadata:
+      type: object
+      additionalProperties: false
+      required: [captureId, spotId, image]
+      properties:
+        captureId:
+          $ref: "#/components/schemas/ClientId"
+        spotId:
+          $ref: "#/components/schemas/ClientId"
+        referenceObservationId:
+          $ref: "#/components/schemas/ClientId"
+        image:
+          $ref: "#/components/schemas/CaptureMetadata/properties/image"
+    ReviewStatus:
+      type: object
+      additionalProperties: false
+      required: [state, methods]
+      properties:
+        state:
+          type: string
+          enum: [staging, processing, ready]
+        methods:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [method, status]
+            properties:
+              method:
+                type: string
+                enum: [sift_similarity, ecc_rigid, sift_perspective]
+              status:
+                type: string
+                enum: [processing, succeeded, rejected, unavailable]
+              code:
+                type: string
+    ClientId:
+      type: string
+      format: uuid
+      pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'
+    CaptureTimestamp:
+      type: string
+      format: date-time
+      pattern: '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$'
+      description: UTC timestamp with up to six fractional digits; preserved unchanged
+    SpotDescription:
+      type: object
+      additionalProperties: false
+      required: [installationId, spotId, descriptionMarkdown, revision]
+      properties:
+        installationId:
+          $ref: "#/components/schemas/ClientId"
+        spotId:
+          $ref: "#/components/schemas/ClientId"
+        descriptionMarkdown:
+          type: string
+          maxLength: 4000
+        revision:
+          type: integer
+          minimum: 0
+    CaptureMetadata:
+      type: object
+      additionalProperties: false
+      required: [observationId, name, capturedAt, timezoneOffsetMinutes, position, settings, heading, tilt, sensorStatus, image]
+      description: >-
+        Legacy captures omit spotPosition and spotPositionSelection and require
+        a capture-time position accurate to 25 metres. New captures include
+        both fields; their capture-time position may be null or less precise.
+        accurateGps requires spotGps matching spotPosition at 25 metres or better;
+        userConfirmed must omit spotGps.
+      properties:
+        observationId:
+          $ref: "#/components/schemas/ClientId"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonblank, without surrounding whitespace
+        descriptionMarkdown:
+          type: string
+          maxLength: 4000
+          description: Optional only for a first capture; copied into mutable spot description on creation
+        capturedAt:
+          $ref: "#/components/schemas/CaptureTimestamp"
+        timezoneOffsetMinutes:
+          type: integer
+          minimum: -840
+          maximum: 840
+        position:
+          type: [object, "null"]
+          additionalProperties: false
+          required: [latitude, longitude, accuracy, measuredAt]
+          properties:
+            latitude:
+              type: number
+              minimum: -90
+              maximum: 90
+            longitude:
+              type: number
+              minimum: -180
+              maximum: 180
+            accuracy:
+              type: number
+              minimum: 0
+            measuredAt:
+              allOf:
+                - $ref: "#/components/schemas/CaptureTimestamp"
+              description: Between five seconds after and thirty seconds before capturedAt
+        spotPosition:
+          type: object
+          additionalProperties: false
+          required: [latitude, longitude]
+          properties:
+            latitude: {type: number, minimum: -90, maximum: 90}
+            longitude: {type: number, minimum: -180, maximum: 180}
+          description: Final chosen pin for this spot.
+        spotPositionSelection:
+          enum: [accurateGps, userConfirmed]
+        spotGps:
+          type: object
+          additionalProperties: false
+          required: [latitude, longitude, accuracy, measuredAt]
+          properties:
+            latitude: {type: number, minimum: -90, maximum: 90}
+            longitude: {type: number, minimum: -180, maximum: 180}
+            accuracy: {type: number, minimum: 0, maximum: 25}
+            measuredAt: {$ref: "#/components/schemas/CaptureTimestamp"}
+          description: GPS reading chosen on the map after the photo; never the capture-time position.
+        settings:
+          type: object
+          additionalProperties: false
+          required: [cameraName, lensDirection, zoom, orientation]
+          properties:
+            cameraName:
+              type: string
+              minLength: 1
+              maxLength: 200
+            lensDirection:
+              const: back
+            zoom:
+              const: 1
+            orientation:
+              enum: [portraitUp, portraitDown, landscapeLeft, landscapeRight]
+            orientationSource:
+              enum: [sensor, cameraUi]
+              description: Optional for compatibility with existing local captures
+        heading:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 359.999999
+        tilt:
+          type: [number, "null"]
+          minimum: -180
+          maximum: 180
+        sensorStatus:
+          enum: [not_collected_in_this_story, unavailable, available]
+          description: heading and tilt must both be null unless available
+        image:
+          type: object
+          additionalProperties: false
+          required: [checksum, length, mediaType]
+          properties:
+            checksum:
+              type: string
+              pattern: '^[a-f0-9]{64}$'
+              description: SHA-256 of the exact original bytes
+            length:
+              type: integer
+              minimum: 5
+              maximum: 26214400
+            mediaType:
+              const: image/jpeg
+    UploadReceipt:
+      type: object
+      additionalProperties: false
+      required: [installationId, spotId, observationId, checksum, length, mediaType, receivedAt, state]
+      properties:
+        installationId:
+          type: string
+          format: uuid
+        spotId:
+          $ref: "#/components/schemas/ClientId"
+        observationId:
+          $ref: "#/components/schemas/ClientId"
+        checksum:
+          type: string
+          pattern: '^[a-f0-9]{64}$'
+        length:
+          type: integer
+        mediaType:
+          const: image/jpeg
+        receivedAt:
+          type: string
+          format: date-time
+          description: Stable server receipt time, independent of capture time
+        state:
+          const: complete
+        publicationState:
+          type: string
+          enum: [processing, visible]
+          description: Whether the durably saved observation is available in public history and image reads; optional for older servers.
+    Project:
+      type: object
+      additionalProperties: false
+      required:
+        [installationId, name, apiVersion, allowVisitorSpotCreation, map]
+      properties:
+        installationId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        apiVersion:
+          const: 1
+        allowVisitorSpotCreation:
+          type: boolean
+        map:
+          type: object
+          additionalProperties: false
+          required: [tileUrl, attribution]
+          properties:
+            tileUrl:
+              type: string
+              description: HTTPS template containing literal {z}, {x} and {y} placeholders
+            attribution:
+              type: string
+              minLength: 1
+              maxLength: 1000
+        stabilisation:
+          type: object
+          additionalProperties: false
+          required: [enabled, methods, defaultMethod]
+          description: Optional for compatibility with servers predating stabilisation. Disabled servers return an empty methods list and Original as default.
+          properties:
+            enabled:
+              type: boolean
+            methods:
+              type: array
+              uniqueItems: true
+              items:
+                type: string
+                enum: [sift_similarity, ecc_rigid, sift_perspective]
+            defaultMethod:
+              type: string
+              enum: [original, sift_similarity, ecc_rigid, sift_perspective]
+            showOnlyReadyDefault:
+              type: boolean
+              description: Optional on older servers. Whether the app initially hides published repeats without a ready preview for the selected method. True requires an enabled non-Original default method.
+        uploadImage:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [maxEdge, quality]
+          description: Optional project policy for the JPEG sent by a compatible app. Null or absence means upload the captured original.
+          properties:
+            maxEdge:
+              type: integer
+              minimum: 320
+              maximum: 4096
+            quality:
+              type: integer
+              minimum: 40
+              maximum: 95

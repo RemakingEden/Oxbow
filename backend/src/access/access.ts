@@ -1,0 +1,115 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import type {
+  FastifyInstance,
+  FastifyRequest,
+  FastifyReply,
+  preHandlerHookHandler,
+} from "fastify";
+import type { Pool } from "pg";
+import type { Config } from "../config.js";
+import { installationId } from "../projects/installation.js";
+
+export interface Access {
+  installationId: string;
+  isAdministrator: boolean;
+  canCreateSpots: boolean;
+}
+
+export async function resolveAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  pool: Pool,
+  config: Config,
+): Promise<Access | null> {
+  const expected = request.headers["x-rewilding-installation"];
+  if (typeof expected !== "string" || !expected) {
+    reply.code(400).send({ error: "Project installation header is required" });
+    return null;
+  }
+  let currentInstallationId: string | null;
+  try {
+    currentInstallationId = await installationId(pool);
+  } catch {
+    currentInstallationId = null;
+  }
+  if (!currentInstallationId) {
+    reply.code(503).send({ error: "Project temporarily unavailable" });
+    return null;
+  }
+  if (expected !== currentInstallationId) {
+    reply.code(409).send({
+      error: "Project identity changed. Reconnect before continuing.",
+    });
+    return null;
+  }
+  const authorization = request.headers.authorization;
+  let isAdministrator = false;
+  if (authorization !== undefined) {
+    const match = /^Bearer ([a-f0-9]{64})$/i.exec(authorization);
+    const candidate = match?.[1];
+    const digest = (value: string) =>
+      createHash("sha256").update(value).digest();
+    if (
+      !candidate ||
+      !timingSafeEqual(digest(candidate), digest(config.adminSecret))
+    ) {
+      reply
+        .code(401)
+        .send({ error: "Administrator secret is invalid or has been revoked" });
+      return null;
+    }
+    isAdministrator = true;
+  }
+  return {
+    installationId: currentInstallationId,
+    isAdministrator,
+    canCreateSpots: isAdministrator || config.allowVisitorSpotCreation,
+  };
+}
+
+export function registerAccess(
+  app: FastifyInstance,
+  pool: Pool,
+  config: Config,
+): void {
+  app.get("/api/v1/access", async (request, reply) => {
+    const access = await resolveAccess(request, reply, pool, config);
+    if (access) return access;
+    return reply;
+  });
+}
+
+export function requireAdministrator(
+  pool: Pool,
+  config: Config,
+): preHandlerHookHandler {
+  return async (request, reply) => {
+    const access = await resolveAccess(request, reply, pool, config);
+    if (access && !access.isAdministrator)
+      return reply
+        .code(403)
+        .send({ error: "Administrator access is required" });
+  };
+}
+
+export function requireSpotCreation(
+  pool: Pool,
+  config: Config,
+): preHandlerHookHandler {
+  return async (request, reply) => {
+    const access = await resolveAccess(request, reply, pool, config);
+    if (access && !access.canCreateSpots)
+      return reply.code(403).send({
+        error: "Only administrators may create spots for this project",
+      });
+  };
+}
+
+export function requireProjectAccess(
+  pool: Pool,
+  config: Config,
+): preHandlerHookHandler {
+  return async (request, reply) => {
+    await resolveAccess(request, reply, pool, config);
+  };
+}
