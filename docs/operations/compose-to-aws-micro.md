@@ -6,10 +6,14 @@ The importer accepts format-2 PostgreSQL 16 backups at schema 7, 9, or 11 with n
 
 ## Rehearse before cutover
 
-On the source host, use the checkout and `.env` that are running that project. Allow pending uploads and reviews to finish, then take a sealed backup:
+On the source host, use the checkout and `config/.env` that are running that
+project. Older volume-backed checkouts may use a root `.env`; set
+`PROJECT_ENV_FILE` to the file that deployment actually uses. Allow pending
+uploads and reviews to finish, then take a sealed backup:
 
 ```sh
-COMPOSE_PROJECT_NAME=your-source-project scripts/backup-project /private/backups/project-rehearsal
+COMPOSE_PROJECT_NAME=your-source-project PROJECT_ENV_FILE=config/.env \
+  scripts/backup-project /private/backups/project-rehearsal
 ```
 
 Transfer the whole backup directory privately to the operator machine. Keep an independent copy. For this command the destination `.env` must point at the already deployed micro, with its project slug, region, domain, project name, administrator secret and state key. Match the backup's public project settings unless changing them deliberately. Use a new database name that is not `arta` or the currently active database:
