@@ -37,14 +37,32 @@ jobs:
           latest_tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
           if [ -n "$latest_tag" ]; then
             git rev-parse --verify "refs/tags/$latest_tag" >/dev/null
-            if git diff --quiet "$latest_tag" HEAD -- app/lib app/android app/assets app/pubspec.yaml app/pubspec.lock; then
+            baseline="$latest_tag"
+            if [ "$(git log -1 --format=%s "$latest_tag")" = "Prepare Android release $latest_tag" ] &&
+              ! git merge-base --is-ancestor "$latest_tag" HEAD; then
+              baseline="$latest_tag^"
+            fi
+            if git diff --quiet "$baseline" HEAD -- app/lib app/android app/assets app/pubspec.yaml app/pubspec.lock; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
               echo "No Android app changes since $latest_tag"
               exit 0
             fi
           fi
-          version=$(python3 scripts/prepare_android_release.py)
-          tag="v${version%%+*}"
+          release_commit=""
+          for candidate in $(git tag --list 'v*' --sort=-version:refname); do
+            if [ "$(git log -1 --format=%s "$candidate")" = "Prepare Android release $candidate" ] &&
+              [ "$(git rev-parse "$candidate^")" = "$(git rev-parse HEAD)" ]; then
+              release_commit="$candidate"
+              break
+            fi
+          done
+          if [ -n "$release_commit" ]; then
+            git checkout --detach "$release_commit"
+            tag="$release_commit"
+          else
+            version=$(python3 scripts/prepare_android_release.py)
+            tag="v${version%%+*}"
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if ! git diff --quiet -- app/pubspec.yaml; then
             git config user.name 'github-actions[bot]'
@@ -122,7 +140,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git push origin HEAD:main
           tag="${{ steps.prepare.outputs.tag }}"
           if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             git tag "$tag"
