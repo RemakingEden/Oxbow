@@ -11,6 +11,16 @@ Download the [current Android ARM64 APK](https://github.com/RemakingEden/oxbow/r
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522org.rewilding.rewilding_app%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252FRemakingEden%252Foxbow%2522%252C%2522author%2522%253A%2522RemakingEden%2522%252C%2522name%2522%253A%2522Oxbow%2522%257D"><img src="docs/assets/badge-obtainium.png" alt="Get it on Obtainium" width="200"></a>
 
+## See it in action
+
+Follow a photo spot through time, find it on the map, and join a project by URL.
+
+<img src="docs/assets/showcase/beaver-bend.gif" alt="Beaver Bend photo spot showing six repeat photos, a time slider, and a formatted description" width="360">
+
+| Find photo spots | Join a project |
+| --- | --- |
+| <img src="docs/assets/showcase/map.png" alt="Oxbow map with the Beaver Bend photo spot" width="230"> | <img src="docs/assets/showcase/project-setup.png" alt="Empty project screen with a URL field for joining a self-hosted project" width="230"> |
+
 ## Run it locally
 
 Want to host a project in the cloud? The [backend deployment guide](backend/README.md#deploy-a-project-on-aws) covers AWS setup, costs, and backups.
