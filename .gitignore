@@ -47,6 +47,8 @@ build/
 **/Flutter/ephemeral/
 .local/
 /data/
+/config/
+/projects/
 /backups/
 .idea/
 .vscode/

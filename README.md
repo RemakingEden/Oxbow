@@ -11,87 +11,51 @@ Download the [current Android ARM64 APK](https://github.com/RemakingEden/oxbow/r
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium%3A%2F%2Fapp%2F%257B%2522id%2522%253A%2522org.rewilding.rewilding_app%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252FRemakingEden%252Foxbow%2522%252C%2522author%2522%253A%2522RemakingEden%2522%252C%2522name%2522%253A%2522Oxbow%2522%257D"><img src="docs/assets/badge-obtainium.png" alt="Get it on Obtainium" width="200"></a>
 
-## Run it locally
+## See it in action
 
-Want to host a project in the cloud? The [backend deployment guide](backend/README.md#deploy-a-project-on-aws) covers AWS setup, costs, and backups.
+<p align="center">
+  <img src="docs/assets/showcase/map.png" alt="Oxbow map with the Beaver Bend photo spot" width="250">
+  <img src="docs/assets/showcase/beaver-bend.gif" alt="Beaver Bend spot with SIFT aligned photos blending smoothly while the time slider moves" width="250">
+  <img src="docs/assets/showcase/project-setup.png" alt="Project screen with a URL field for joining a self-hosted project" width="250">
+</p>
 
-Install Docker Compose, Flutter **3.47.9**, Java **17**, and the Android SDK. Run `flutter doctor` to check the Android toolchain. Start an Android emulator, then clone the repository and start a local project backend:
+## Run a project backend locally
 
-```sh
-git clone https://github.com/RemakingEden/oxbow.git
-cd oxbow
-cp .env.example .env
-```
+Install Docker with Compose to run a project backend on your computer. Its
+settings, database, and photos live together in one `config/` folder.
 
-In `.env`, replace `POSTGRES_PASSWORD` and `ADMIN_SECRET` with **different** values from two runs of `openssl rand -hex 32`. Set `PROJECT_NAME` and a unique, permanent `COMPOSE_PROJECT_NAME`, then run:
+1. Clone the repository and prepare the project folder:
 
-```sh
-docker compose up --build -d
-curl http://127.0.0.1:3000/api/v1/project
-```
+   ```sh
+   git clone https://github.com/RemakingEden/oxbow.git
+   cd oxbow
+   mkdir -p config/db config/images
+   cp .env.example config/.env
+   ```
 
-Run the Android app in the emulator:
+2. Run `openssl rand -hex 32` twice. In `config/.env`, use one result for
+   `POSTGRES_PASSWORD` and the other for `ADMIN_SECRET`. Set `PROJECT_NAME`
+   and a unique, permanent `COMPOSE_PROJECT_NAME`. On Linux, run
+   `sudo chown 1000:1000 config/images` so the API can write photos.
 
-```sh
-cd app
-flutter pub get
-flutter run
-```
+3. Start the backend:
 
-In the app, open **Projects → Join project**, enter `http://10.0.2.2:3000`, and turn on **Allow insecure HTTP**. For a physical phone or hosted project, see the [self-hosting guide](docs/self-hosting.md) for private-network and HTTPS options.
+   ```sh
+   docker compose --env-file config/.env up --build -d api database
+   ```
 
-If you already have a Docker Compose project, use the [Compose-to-AWS migration guide](docs/operations/compose-to-aws.md) to move its database and photos while preserving project and capture IDs.
+Open `http://127.0.0.1:3000/api/v1/project` in a browser to see your project name. The backend listens on this computer only by default. For phone access on a trusted private network, see [local network access](docs/self-hosting.md#keep-a-local-project-private).
 
-The read-only [web viewer](web/README.md) can be hosted separately on any domain. A link with `projectUrl` opens a project's map; adding `spotId` opens its photo slider.
+Keep the `config/` folder when updating. The [self-hosting guide](docs/self-hosting.md)
+covers backups, multiple projects, and Linux folder permissions; the [backend
+guide](backend/README.md) covers optional photo alignment and other settings.
 
-## Build and test
+> [!TIP]
+> Need a project people can reach over the internet? The [AWS deployment guide](backend/README.md#deploy-a-project-on-aws) covers setup, costs, and backups.
 
-From `app/`, run the Flutter checks and make a debug APK:
+## Contribute
 
-```sh
-flutter pub get --enforce-lockfile
-dart format --output=none --set-exit-if-changed lib test integration_test
-flutter analyze
-flutter test
-flutter build apk --debug
-```
-
-The debug APK is at `app/build/app/outputs/flutter-apk/app-debug.apk` relative to the repository root. Release signing and publication follow the [Android release guide](docs/android-releases.md).
-
-For backend tests, install Node **24** and start a **disposable** PostgreSQL **16** database. Return to the repository root (`cd ..` after the Flutter commands), then run:
-
-```sh
-docker run -d --name oxbow-test-db \
-  -e POSTGRES_PASSWORD=rewilding_test -e POSTGRES_DB=rewilding_test \
-  -p 127.0.0.1:55439:5432 postgres:16-alpine
-cd backend
-npm ci
-npm run format:check
-npm run typecheck
-npm run lint
-npm test
-npm run build
-cd ..
-docker rm -f oxbow-test-db
-```
-
-Run the web viewer and operator script tests from the repository root:
-
-```sh
-node --test web/test/*.test.mjs
-python3 -m unittest discover -s scripts -p 'test_*.py'
-```
-
-## Work on Oxbow
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the feature → `development` → `main`
-pull request and release flow, first contribution steps, and how to report
-issues. The `development` branch will be created before feature contributions
-open in the new repository.
-
-The mobile app is Flutter/Dart in `app/lib/`; its tests are in `app/test/`. The backend is TypeScript in `backend/src/`, with tests beside the code. The HTTP contract is in [`api/openapi.yaml`](api/openapi.yaml). Start with the nearest feature and test, use the [repository map](docs/repository-map.md) to find its owner, follow the [code style guide](docs/code-style.md), and update the contract when API behavior changes.
-
-For deployment and backups, use the [self-hosting](docs/self-hosting.md), [backend](backend/README.md), and [Android release](docs/android-releases.md) guides.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for developer setup, tests, and the feature → `development` → `main` pull request flow.
 
 ## Licence
 

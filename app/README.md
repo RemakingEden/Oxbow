@@ -1,6 +1,29 @@
 # Oxbow mobile app
 
-Setup, development checks and deployment instructions are in the [repository README](../README.md).
+This Flutter app connects to independently hosted Oxbow projects. These setup and build steps are for app contributors; to run only a project backend, use the [repository quick start](../README.md#run-it-locally).
+
+## Develop locally
+
+Install Flutter **3.47.9**, Java **17**, and the Android SDK. Start an Android emulator and run `flutter doctor` to check the toolchain. From `app/`, run:
+
+```sh
+flutter pub get --enforce-lockfile
+flutter run
+```
+
+To connect the emulator to a backend started on the same computer, join `http://10.0.2.2:3000` in **Projects** and turn on **Allow insecure HTTP**. See the [self-hosting guide](../docs/self-hosting.md#keep-a-local-project-private) for phone access.
+
+Before a pull request, run:
+
+```sh
+dart format --output=none --set-exit-if-changed lib test integration_test
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+The debug APK is at `app/build/app/outputs/flutter-apk/app-debug.apk` relative to the repository root. See the [Android release guide](../docs/android-releases.md) for signing and publication.
+
 For code changes, read the [app data-flow guide](docs/data-flow.md) to follow a
 photo from camera to local storage, upload, and the published slider. Find the
 nearest tests in the [repository map](../docs/repository-map.md).

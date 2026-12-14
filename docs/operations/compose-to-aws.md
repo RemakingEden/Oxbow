@@ -10,10 +10,13 @@ The import uses a **new** database in the existing Aurora cluster. The current A
 
 Deploy the AWS project with `scripts/deploy-aws-project apply` from a committed branch containing this importer. Keep `AWS_ACTIVE_DB_NAME` unset (the default is `arta`) until the import has been checked. The deployment creates a one-off ECS migration task; it does not run it. Use a private backup location with space for the PostgreSQL archive and photo files. The AWS account used by the import command needs access to the project Terraform state, S3 photo bucket, and ECS `RunTask`/`DescribeTasks` plus permission to pass the two task roles.
 
-On the **source host**, use its deployed checkout and its own `.env`:
+On the **source host**, use its deployed checkout and `config/.env`. Older
+volume-backed checkouts may use a root `.env`; set `PROJECT_ENV_FILE` to the
+file that deployment actually uses.
 
 ```sh
-COMPOSE_PROJECT_NAME=your-compose-project scripts/backup-project /private/backups/project-snapshot
+COMPOSE_PROJECT_NAME=your-compose-project PROJECT_ENV_FILE=config/.env \
+  scripts/backup-project /private/backups/project-snapshot
 ```
 
 The backup command briefly stops and restarts the source API and worker. Confirm `COMPLETE` exists, then transfer the entire directory privately to the operator machine. Keep a separate durable copy; AWS staging expires after seven days. Do not run another source backup while copying this snapshot.
@@ -36,8 +39,9 @@ An interrupted or failed import may leave a partial **inactive** database and so
 For a rehearsal, stop after checking the receipt and current project endpoint. For final cutover, first let pending uploads complete on every phone and pause new captures until the address change is finished. The app stores upload intents against both the installation ID and address, so an intent for the old address will not automatically follow an address update. Stop the source API and worker **before** taking a fresh sealed backup so no new writes can arrive between the snapshot and cutover:
 
 ```sh
-docker compose --project-name your-compose-project --env-file .env stop --timeout 150 stabilisation-worker api
-COMPOSE_PROJECT_NAME=your-compose-project scripts/backup-project /private/backups/final-snapshot
+docker compose --project-name your-compose-project --env-file config/.env stop --timeout 150 stabilisation-worker api
+COMPOSE_PROJECT_NAME=your-compose-project PROJECT_ENV_FILE=config/.env \
+  scripts/backup-project /private/backups/final-snapshot
 ```
 
 Run those commands from the source checkout. When the services were already stopped, `backup-project` leaves them stopped. Import the final snapshot into another new database, check the receipt and public project settings, then set `AWS_ACTIVE_DB_NAME` in the AWS project's private `.env` to that exact database name. Run the normal `scripts/deploy-aws-project plan` and inspect that the API and worker task definitions change to the selected database without replacing Aurora or the photo bucket. Then run `scripts/deploy-aws-project apply` and check the HTTPS project endpoint, spot count, photo display, alignment results and a test upload before directing phones to the AWS URL.
