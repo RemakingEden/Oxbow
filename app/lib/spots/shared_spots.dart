@@ -47,7 +47,6 @@ class SharedSpots extends ChangeNotifier {
   final _errors = <String, String>{};
   final _flights = <String, Future<void>>{};
   final _referenceFlights = <String, Future<File>>{};
-  final _pendingReferenceCacheOperations = <Future<dynamic>>{};
   final _versions = <String, int>{};
   final _again = <String>{};
   final _loading = <String>{};
@@ -373,19 +372,6 @@ class SharedSpots extends ChangeNotifier {
     return flight;
   }
 
-  Future<T> _trackReferenceCache<T>(Future<T> operation) {
-    _pendingReferenceCacheOperations.add(operation);
-    operation.then<void>(
-      (_) {
-        _pendingReferenceCacheOperations.remove(operation);
-      },
-      onError: (Object _) {
-        _pendingReferenceCacheOperations.remove(operation);
-      },
-    );
-    return operation;
-  }
-
   Future<void> _warmReferences(
     Project project,
     List<PublishedSpot> spots,
@@ -415,11 +401,11 @@ class SharedSpots extends ChangeNotifier {
   Future<File> _readReference(ScopedSpot selected) async {
     if (_closed) throw const SpotReadFailure(SpotFailureKind.cancelled);
     await _ensureOpen();
-    if (_closed) throw const SpotReadFailure(SpotFailureKind.cancelled);
     if (_cache == null) throw const SpotReadFailure(SpotFailureKind.storage);
     try {
-      final cached = await _trackReferenceCache(
-        _cache!.cachedReference(selected.project, selected.spot),
+      final cached = await _cache!.cachedReference(
+        selected.project,
+        selected.spot,
       );
       if (cached != null) return cached;
       if (!_current(selected.project)) {
@@ -429,8 +415,10 @@ class SharedSpots extends ChangeNotifier {
       if (!_current(selected.project)) {
         throw const SpotReadFailure(SpotFailureKind.identity);
       }
-      return await _trackReferenceCache(
-        _cache!.saveReference(selected.project, selected.spot, bytes),
+      return await _cache!.saveReference(
+        selected.project,
+        selected.spot,
+        bytes,
       );
     } on SpotReadFailure {
       rethrow;
@@ -607,11 +595,6 @@ class SharedSpots extends ChangeNotifier {
     _api.close();
     await _opening;
     await Future.wait(_flights.values.toList());
-    await Future.wait(
-      _pendingReferenceCacheOperations.toList().map(
-        (operation) => operation.then<void>((_) {}, onError: (Object _) {}),
-      ),
-    );
     await _history.close();
     await _cache?.close();
     super.dispose();

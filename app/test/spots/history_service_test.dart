@@ -32,17 +32,7 @@ class HistoryApi extends FakeSpotApi {
 
 class DelayedCache extends SpotCache {
   DelayedCache(super.database, super.root);
-  Future<void> Function()? afterHistory,
-      afterCached,
-      afterSave,
-      afterReferenceCached;
-  @override
-  Future<File?> cachedReference(Project project, PublishedSpot spot) async {
-    final file = await super.cachedReference(project, spot);
-    await afterReferenceCached?.call();
-    return file;
-  }
-
+  Future<void> Function()? afterHistory, afterCached, afterSave;
   @override
   Future<List<PublishedObservation>> history(ScopedSpot selected) async {
     final rows = await super.history(selected);
@@ -274,62 +264,5 @@ void main() {
     await rejected;
     await closing;
     expect(closed, isTrue);
-  });
-  test('close waits for a pending reference cache read', () async {
-    final selected = shared.spots.first;
-    final pending = Completer<void>();
-    final started = Completer<void>();
-    (cache as DelayedCache).afterReferenceCached = () {
-      started.complete();
-      return pending.future;
-    };
-    final read = shared.reference(selected);
-    final rejected = expectLater(read, throwsA(isA<SpotReadFailure>()));
-    await started.future;
-    var closed = false;
-    final closing = shared.close().then((_) => closed = true);
-    await Future<void>.delayed(Duration.zero);
-    expect(closed, isFalse);
-    pending.complete();
-    await rejected;
-    await closing;
-    expect(closed, isTrue);
-  });
-  test('close waits for a pending observation image cache write', () async {
-    final selected = shared.spots.first;
-    final rows = await shared.refreshHistory(selected);
-    final pending = Completer<void>();
-    final started = Completer<void>();
-    (cache as DelayedCache).afterSave = () {
-      started.complete();
-      return pending.future;
-    };
-    final read = shared.observationImage(selected, rows.single);
-    final rejected = expectLater(read, throwsA(isA<SpotReadFailure>()));
-    await started.future;
-    var closed = false;
-    final closing = shared.close().then((_) => closed = true);
-    await Future<void>.delayed(Duration.zero);
-    expect(closed, isFalse);
-    pending.complete();
-    await rejected;
-    await closing;
-    expect(closed, isTrue);
-  });
-  test('close does not wait for a pending image network response', () async {
-    final selected = shared.spots.first;
-    final rows = await shared.refreshHistory(selected);
-    final pending = Completer<List<int>>();
-    final started = Completer<void>();
-    api.imageHandler = () {
-      started.complete();
-      return pending.future;
-    };
-    final read = shared.observationImage(selected, rows.single);
-    final rejected = expectLater(read, throwsA(isA<SpotReadFailure>()));
-    await started.future;
-    await shared.close().timeout(const Duration(seconds: 2));
-    pending.complete(referenceBytes);
-    await rejected;
   });
 }

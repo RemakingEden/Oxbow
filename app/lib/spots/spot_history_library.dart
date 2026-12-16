@@ -22,7 +22,6 @@ class SpotHistoryLibrary {
   final _historyLifetimes = <String, int>{};
   final _historyFlights = <String, Future<List<PublishedObservation>>>{};
   final _pendingFlights = <Future<List<PublishedObservation>>>{};
-  final _pendingImageCacheOperations = <Future<dynamic>>{};
   final _knownHistory = <String, List<PublishedObservation>>{};
 
   void removeScope(String scope) {
@@ -101,19 +100,6 @@ class SpotHistoryLibrary {
     return flight;
   }
 
-  Future<T> _trackImageCache<T>(Future<T> operation) {
-    _pendingImageCacheOperations.add(operation);
-    operation.then<void>(
-      (_) {
-        _pendingImageCacheOperations.remove(operation);
-      },
-      onError: (Object _) {
-        _pendingImageCacheOperations.remove(operation);
-      },
-    );
-    return operation;
-  }
-
   Future<File> observationImage(
     ScopedSpot selected,
     PublishedObservation observation,
@@ -122,31 +108,24 @@ class SpotHistoryLibrary {
     try {
       final cache = await _historyCache(selected, lifetime);
       final known =
-          _knownHistory[selected.key] ??
-          await _trackImageCache<List<PublishedObservation>>(
-            cache.history(selected),
-          );
+          _knownHistory[selected.key] ?? await cache.history(selected);
       _checkHistorySource(selected, lifetime);
       if (!known.any(
         (row) => jsonEncode(row.toJson()) == jsonEncode(observation.toJson()),
       )) {
         throw const SpotReadFailure(SpotFailureKind.malformed);
       }
-      final cached = await _trackImageCache(
-        cache.cachedDisplay(selected.project, observation),
-      );
+      final cached = await cache.cachedDisplay(selected.project, observation);
       _checkHistorySource(selected, lifetime);
       if (cached != null) return cached;
       try {
         final display = await api.displayImage(selected.project, observation);
         _checkHistorySource(selected, lifetime);
-        final file = await _trackImageCache(
-          cache.saveDisplay(
-            selected.project,
-            observation,
-            display.bytes,
-            display.checksum,
-          ),
+        final file = await cache.saveDisplay(
+          selected.project,
+          observation,
+          display.bytes,
+          display.checksum,
         );
         _checkHistorySource(selected, lifetime);
         return file;
@@ -156,16 +135,15 @@ class SpotHistoryLibrary {
           rethrow;
         }
       }
-      final originalCached = await _trackImageCache(
-        cache.cachedImage(selected.project, observation),
+      final originalCached = await cache.cachedImage(
+        selected.project,
+        observation,
       );
       _checkHistorySource(selected, lifetime);
       if (originalCached != null) return originalCached;
       final bytes = await api.image(selected.project, observation);
       _checkHistorySource(selected, lifetime);
-      final file = await _trackImageCache(
-        cache.saveImage(selected.project, observation, bytes),
-      );
+      final file = await cache.saveImage(selected.project, observation, bytes);
       _checkHistorySource(selected, lifetime);
       return file;
     } on SpotReadFailure {
@@ -176,13 +154,10 @@ class SpotHistoryLibrary {
   }
 
   Future<void> close() async {
-    await Future.wait([
-      ..._pendingFlights.toList().map(
+    await Future.wait(
+      _pendingFlights.toList().map(
         (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
       ),
-      ..._pendingImageCacheOperations.toList().map(
-        (operation) => operation.then<void>((_) {}, onError: (Object _) {}),
-      ),
-    ]);
+    );
   }
 }
