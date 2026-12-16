@@ -172,15 +172,13 @@ class SpotHistoryLibrary {
   }
 
   Future<void> close() async {
-    await Future.wait(
-      [
-        ..._pendingFlights.toList().map(
-          (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
-        ),
-        ..._pendingImageFlights.toList().map(
-          (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
-        ),
-      ],
-    );
+    await Future.wait([
+      ..._pendingFlights.toList().map(
+        (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
+      ),
+      ..._pendingImageFlights.toList().map(
+        (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
+      ),
+    ]);
   }
 }
