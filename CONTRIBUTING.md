@@ -18,6 +18,10 @@ Oxbow uses three stages:
    request from `development` into `main`. A merge to `main` is the release
    boundary; the Android workflow publishes an APK when app source or build
    inputs changed.
+4. After the release merges, open a pull request from `main` back into
+   `development`. Merge it with a merge commit so `development` includes the
+   release commit in its history. Do not squash or rebase this sync pull
+   request; it does not need a separate branch.
 
 All changes, including documentation and infrastructure, follow this pull
 request flow. Do not push directly to `development` or `main`, or merge your
