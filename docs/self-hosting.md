@@ -127,10 +127,6 @@ on a phone points to the phone itself. An Android emulator on the server uses
 `http://10.0.2.2:3000`. The switch is off for each new join; saved HTTP
 projects continue to work afterward.
 
-If you created `config/.env` before this default changed, set
-`API_BIND_ADDRESS=0.0.0.0` there and run
-`docker compose --env-file config/.env up -d api database` to apply it.
-
 Restrict port 3000 to trusted devices with the host firewall. HTTP does not
 encrypt photos or administrator credentials in transit. **Do not expose a local
 HTTP backend directly to the wider internet.** For access away from home, use
