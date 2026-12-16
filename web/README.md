@@ -22,6 +22,18 @@ The project backend must include the public browser-read CORS support in this re
 
 ## Host it on your own domain
 
+The repository's GitHub Pages workflow publishes these static viewer files
+from `main`. The site's custom domain can be `oxbowapp.io`; the viewer's
+no-query URL shows its project URL welcome screen. Configure the custom
+domain in the repository's **Settings → Pages** before changing DNS. For an
+apex domain, GitHub Pages requires A records pointing to
+`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, and
+`185.199.111.153`. Point `www` directly to `RemakingEden.github.io` with a
+CNAME record if both addresses should work. Leave MX and TXT records for
+email unchanged. Once DNS resolves, enable **Enforce HTTPS** in Pages settings.
+The [GitHub Pages domain guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)
+has the current record values and troubleshooting steps.
+
 Build and serve the image with Docker Compose or copy `index.html`, `styles.css`, `oxbow-mark.png`, and the `.mjs` files to any static host. For a Docker deployment:
 
 1. Choose a domain such as `viewer.example.org` and point its DNS A record at your server's public IP. Allow inbound ports 80 and 443.
