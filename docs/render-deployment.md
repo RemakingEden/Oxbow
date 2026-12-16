@@ -37,6 +37,9 @@ is $25/month for the service, making the estimated total $32.55/month.
    to create and store one that is difficult to guess. Review the
    services and their cost, then select **Deploy
    Blueprint**. Wait for the API service to show a successful deployment.
+   `PROJECT_NAME` controls the name shown in Oxbow. The Render service and its
+   URL use the Blueprint's fixed `oxbow-project` service name; Render may add
+   a suffix if that name is already taken.
 3. Open the API service's `https://…onrender.com` URL and add
    `/api/v1/project` to check its public project name. Copy only the base URL
    into Oxbow's **Projects → Join project** screen.

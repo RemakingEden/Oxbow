@@ -41,6 +41,10 @@ that address. Type the same password
 into the app's **Administrator access** screen. Keep it private; anyone with it
 can administer this project. Render asks for it during the initial deployment.
 
+`PROJECT_NAME` is the name people see in Oxbow. The Render service is named
+`oxbow-project` in the Blueprint, so its URL uses that name (or a variant if
+Render needs to avoid a collision).
+
 The currently published Android APK needs an update before it can accept a
 password that is not a 64-character hexadecimal string. Until that app update
 is released, use this setup for testing only.
