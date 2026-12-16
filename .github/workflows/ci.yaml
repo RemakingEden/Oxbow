@@ -7,7 +7,29 @@ concurrency:
   group: checks-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      web: ${{ steps.scope.outputs.web }}
+      backend: ${{ steps.scope.outputs.backend }}
+      stabilisation: ${{ steps.scope.outputs.stabilisation }}
+      android: ${{ steps.scope.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test scripts/ci-scope.test.mjs
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git diff --name-only -z "$BASE_SHA...$HEAD_SHA" | node scripts/ci-scope.mjs >> "$GITHUB_OUTPUT"
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -19,6 +41,8 @@ jobs:
       - run: node --check web/app.mjs
       - run: docker build web
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -95,6 +119,8 @@ jobs:
             }
           '
   stabilisation:
+    needs: changes
+    if: needs.changes.outputs.stabilisation == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -109,6 +135,8 @@ jobs:
       - run: python -m unittest discover -s scripts -p 'test_*.py'
       - run: docker build -f backend/Worker.Dockerfile backend
   android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
