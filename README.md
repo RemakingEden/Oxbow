@@ -61,7 +61,11 @@ settings, database, and photos live together in one `config/` folder.
    docker compose --env-file config/.env up --build -d api database
    ```
 
-Open `http://127.0.0.1:3000/api/v1/project` in a browser to see your project name. The backend listens on this computer only by default. For phone access on a trusted private network, see [local network access](docs/self-hosting.md#keep-a-local-project-private).
+Open `http://127.0.0.1:3000/api/v1/project` on the server to check your project
+name. Other devices on the same trusted network can join
+`http://<server-lan-ip>:3000` in Oxbow by turning on **Allow insecure HTTP**
+on the Join project screen. Keep port 3000 off the public internet; see
+[local network access](docs/self-hosting.md#connect-a-phone-on-your-local-network).
 
 Keep the `config/` folder when updating. The [self-hosting guide](docs/self-hosting.md)
 covers backups, multiple projects, and Linux folder permissions; the [backend

@@ -116,9 +116,31 @@ folder](operations/backup-restore.md#restore-into-a-fresh-project). The new
 Compose file requires `OXBOW_CONFIG_DIR` and will refuse to start without it;
 the old volumes remain intact until you deliberately remove them.
 
-## Add HTTPS and join the app
+## Connect a phone on your local network
 
-If trusted users need access through a domain, point it at the server and put HTTPS in front of the API. For Caddy running on the same host, a minimal site is:
+The local Compose setup listens on the server's network interfaces by default.
+On a phone connected to the same trusted network, open **Projects → Join
+project**, enter `http://<server-lan-ip>:3000`, and turn on **Allow insecure
+HTTP**. Check `http://<server-lan-ip>:3000/api/v1/project` in a browser if you
+need to confirm the address. Use the Docker host's LAN address; `127.0.0.1`
+on a phone points to the phone itself. An Android emulator on the server uses
+`http://10.0.2.2:3000`. The switch is off for each new join; saved HTTP
+projects continue to work afterward.
+
+If you created `config/.env` before this default changed, set
+`API_BIND_ADDRESS=0.0.0.0` there and run
+`docker compose --env-file config/.env up -d api database` to apply it.
+
+Restrict port 3000 to trusted devices with the host firewall. HTTP does not
+encrypt photos or administrator credentials in transit. **Do not expose a local
+HTTP backend directly to the wider internet.** For access away from home, use
+Tailscale or another trusted VPN, or add HTTPS.
+
+## Add HTTPS for remote access
+
+If trusted users need access through a domain, point it at the server and put
+HTTPS in front of the API. For Caddy running on the same host, a minimal site
+is:
 
 ```caddyfile
 project.example.org {
@@ -126,13 +148,10 @@ project.example.org {
 }
 ```
 
-Join `https://project.example.org` in Oxbow using **Projects → Join project**. To create spots while `ALLOW_VISITOR_SPOT_CREATION=false`, open that project's **Administrator access** screen and enter the `ADMIN_SECRET` from `config/.env`.
-
-### Keep a local project private
-
-For local testing, the app can join an HTTP project if you explicitly turn on **Allow insecure HTTP** on the Join project screen. An Android emulator reaches a backend on the host computer at `http://10.0.2.2:3000`. The example binds the API to `127.0.0.1` by default. For a phone on your local network, set `API_BIND_ADDRESS=0.0.0.0` in `config/.env`, run `docker compose --env-file config/.env up -d api database` again, and join `http://<server-lan-ip>:3000`. Restrict port 3000 to your trusted network with the host firewall. The switch starts off each time you join a project; saved HTTP projects continue to work afterward.
-
-HTTP does not encrypt photos or administrator credentials in transit. **Do not expose a local HTTP backend directly to the wider internet.** For access away from home, use Tailscale or another trusted VPN so the backend remains on a private network. Use HTTPS for a public project. Only expose a backend publicly if you understand how to secure and operate it.
+Join `https://project.example.org` in Oxbow using **Projects → Join project**.
+To create spots while `ALLOW_VISITOR_SPOT_CREATION=false`, open that project's
+**Administrator access** screen and enter the `ADMIN_SECRET` from
+`config/.env`.
 
 Keep the host `config/` folder, including its `.env` file.
 Follow the [backup and restore guide](operations/backup-restore.md) for durable

@@ -11,7 +11,7 @@ flutter pub get --enforce-lockfile
 flutter run
 ```
 
-To connect the emulator to a backend started on the same computer, join `http://10.0.2.2:3000` in **Projects** and turn on **Allow insecure HTTP**. See the [self-hosting guide](../docs/self-hosting.md#keep-a-local-project-private) for phone access.
+To connect the emulator to a backend started on the same computer, join `http://10.0.2.2:3000` in **Projects** and turn on **Allow insecure HTTP**. See the [self-hosting guide](../docs/self-hosting.md#connect-a-phone-on-your-local-network) for phone access.
 
 Before a pull request, run:
 
@@ -30,7 +30,7 @@ nearest tests in the [repository map](../docs/repository-map.md).
 
 ## Project connections and spot photos
 
-The Projects form accepts HTTPS addresses by default. **Allow insecure HTTP** is an explicit choice for one join and resets after a successful connection. An HTTP project sends photos and administrator access without transport encryption; use it only with a project you trust. Saved HTTP projects can still refresh and upload. QR and app links continue to require HTTPS. See the [private local backend guidance](../docs/self-hosting.md#keep-a-local-project-private) before using HTTP on a phone.
+The Projects form accepts HTTPS addresses by default. **Allow insecure HTTP** is an explicit choice for one join and resets after a successful connection. An HTTP project sends photos and administrator access without transport encryption; use it only with a project you trust. Saved HTTP projects can still refresh and upload. QR and app links continue to require HTTPS. See the [private local backend guidance](../docs/self-hosting.md#connect-a-phone-on-your-local-network) before using HTTP on a phone.
 
 On a spot, choose a stabilisation method to show **Only stabilised photos**. When enabled, the slider keeps the reference photo and repeats whose selected method has a ready stabilised image. Photos still processing, failed, or saved only on the phone are hidden from the slider until ready or until the switch is off. Choosing **Original** shows every photo without changing the saved filter choice. Project operators set the initial switch state with `STABILISATION_ONLY_DEFAULT` in the [backend settings](../backend/README.md); the example leaves it off. After someone changes the switch, their choice applies to every project and survives app restarts.
 
