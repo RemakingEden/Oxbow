@@ -10,15 +10,9 @@ void main() {
     );
     expect(isAdministratorSecret('short'), isFalse);
     expect(isAdministratorSecret('12345678'), isTrue);
-    expect(
-      isAdministratorSecret('planet meadow copper velvet'),
-      isTrue,
-    );
+    expect(isAdministratorSecret('planet meadow copper velvet'), isTrue);
     expect(isAdministratorSecret(List.filled(20, 'planet').join(' ')), isTrue);
-    expect(
-      isAdministratorSecret('planet meadow copper'),
-      isTrue,
-    );
+    expect(isAdministratorSecret('planet meadow copper'), isTrue);
     expect(isAdministratorSecret(''), isFalse);
     expect(
       administratorAuthorization('Words with SPACES! café 🔑'),

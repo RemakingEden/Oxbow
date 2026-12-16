@@ -2,7 +2,8 @@ import 'dart:convert';
 
 bool isAdministratorSecret(String value) => value.runes.length >= 8;
 
-String administratorAuthorization(String secret) => _legacySecret.hasMatch(secret)
+String administratorAuthorization(String secret) =>
+    _legacySecret.hasMatch(secret)
     ? 'Bearer $secret'
     : 'Oxbow ${base64UrlEncode(utf8.encode(secret))}';
 
