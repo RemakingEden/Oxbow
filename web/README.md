@@ -36,6 +36,14 @@ email unchanged. Once DNS resolves, enable **Enforce HTTPS** in Pages settings.
 The [GitHub Pages domain guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)
 has the current record values and troubleshooting steps.
 
+To publish the latest `development` website before merging a release to
+`main`, run `./scripts/publish-web-preview` from the repository root. It pushes
+a unique preview tag, which runs the same Pages deployment against that
+`development` commit. Follow the **Publish website** run in GitHub Actions,
+then open `https://oxbowapp.io`. This updates the public website while `main`
+stays unchanged. After the release reaches `main`, a web change there deploys
+automatically; **Run workflow** on `main` also publishes manually.
+
 Build and serve the image with Docker Compose or copy `index.html`, `styles.css`, `oxbow-mark.png`, and the `.mjs` files to any static host. For a Docker deployment:
 
 1. Choose a domain such as `viewer.example.org` and point its DNS A record at your server's public IP. Allow inbound ports 80 and 443.

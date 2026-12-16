@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+git -C "$repository_root" fetch origin development
+tag="web-preview-$(date -u +%Y%m%dT%H%M%SZ)"
+git -C "$repository_root" tag "$tag" origin/development
+git -C "$repository_root" push origin "refs/tags/$tag"
+
+printf 'Publishing development website from %s. Follow the Publish website run in GitHub Actions.\n' "$tag"
