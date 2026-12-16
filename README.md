@@ -21,28 +21,18 @@ Download the [current Android ARM64 APK](https://github.com/RemakingEden/oxbow/r
 
 ## Deploy a project backend
 
-Choose a Render setup for one small project with trusted participants. Both
-include an HTTPS address, a PostgreSQL database, a 5 GB photo disk, and smaller
-uploads from current Android clients. Prices are approximate US dollars per
-month, based on [Render's current prices](https://render.com/pricing); extra
-storage and bandwidth cost more.
+This setup for a small project includes an HTTPS address, PostgreSQL, a 5 GB
+photo disk, and SIFT photo alignment. It starts at about **$14.55/month** in
+US dollars, based on [Render's prices](https://render.com/pricing); extra
+storage, bandwidth, and taxes can add to the bill. The 512 MB service size is
+experimental for alignment. If memory runs out, Render may restart the service.
 
-| Setup | Monthly starting cost | Photo alignment |
-| --- | ---: | --- |
-| Basic | About $15 | Off |
-| With alignment | About $33 | SIFT alignment on |
+[![Deploy Oxbow project with photo alignment to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RemakingEden/oxbow/tree/feat/render-one-click-deploy)
 
-**Basic — about $15/month**
-
-[![Deploy basic Oxbow project to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RemakingEden/oxbow&path=deploy/render/basic.yaml)
-
-**With photo alignment — about $33/month**
-
-[![Deploy aligned Oxbow project to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RemakingEden/oxbow&path=deploy/render/alignment.yaml)
-
-Sign in to Render, check that **Blueprint Path** matches the option you chose,
-enter your project name and `ADMIN_SECRET`, review the paid services, and select **Deploy
-Blueprint**. When the deploy finishes, copy the API service's HTTPS
+Sign in to Render, check that the branch is `feat/render-one-click-deploy` and
+**Blueprint Path** is `render.yaml`, then enter your project name and `ADMIN_SECRET`,
+review the paid services, and select **Deploy Blueprint**. When the deploy
+finishes, copy the API service's HTTPS
 `onrender.com` address. In Oxbow, open **Projects → Join project** and enter
 that address. For `ADMIN_SECRET`, use a password manager to generate at least four
 random lowercase words separated by single spaces. Type the same passphrase

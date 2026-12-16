@@ -1,35 +1,35 @@
 # Deploy one Oxbow project on Render
 
-Use the two buttons in the [README](../README.md#deploy-a-project-backend).
-Each deployment creates a separate API service, managed PostgreSQL database,
+Use the button in the [README](../README.md#deploy-a-project-backend).
+It creates an API service, managed PostgreSQL database,
 and persistent photo disk in Render's Frankfurt region. The database is only
 reachable from Render's private network. The API has a public HTTPS address.
 
-## Choose a setup
+## Cost and capacity
 
-| Item | Basic | With photo alignment |
-| --- | ---: | ---: |
-| API service | $7/month, 512 MB RAM | $25/month, 2 GB RAM |
-| PostgreSQL | $6/month | $6/month |
-| 1 GB database storage | $0.30/month | $0.30/month |
-| 5 GB photo disk | $1.25/month | $1.25/month |
-| **Starting total** | **$14.55/month** | **$32.55/month** |
+| Item | Monthly cost |
+| --- | ---: |
+| API and SIFT alignment service, 512 MB RAM | $7 |
+| PostgreSQL | $6 |
+| 1 GB database storage | $0.30 |
+| 5 GB photo disk | $1.25 |
+| **Starting total** | **$14.55** |
 
 These are approximate US dollar list prices from [Render's pricing
 page](https://render.com/pricing), checked in December 2026. More disk,
 database storage, outbound bandwidth, and any taxes add to the bill. A Render
 Hobby workspace has no separate monthly subscription. Photo alignment runs in
 the same service as the API because a Render disk can attach to only one
-service. The Basic setup has alignment off. A new project cannot switch
-between these two blueprints just by clicking the other button; changing an
-existing project requires updating its service plan and settings.
+service. The 512 MB size is experimental for SIFT alignment. Monitor the
+service's memory, restarts, and alignment results while testing real photos.
+If it runs out of memory, increase the service plan in Render; the 2 GB plan
+is $25/month for the service, making the estimated total $32.55/month.
 
 ## Deploy and join
 
-1. Pick a button in the README and sign in to Render. Confirm that **Blueprint
-   Path** is `deploy/render/basic.yaml` or `deploy/render/alignment.yaml`,
-   matching the button you picked. If Render shows a different path, enter the
-   matching path before continuing.
+1. Select the button in the README and sign in to Render. Confirm that the
+   repository branch is `feat/render-one-click-deploy` and **Blueprint Path**
+   is `render.yaml`. Correct either field if Render shows something else.
 2. Give the Blueprint a name and enter your project's public name for
    `PROJECT_NAME`. Use a password manager to generate at least four random
    lowercase words, separated by single spaces, and enter them for

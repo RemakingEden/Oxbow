@@ -1,11 +1,11 @@
-# Oxbow project with SIFT photo alignment on the same service as the API.
+# Small Oxbow project with experimental SIFT alignment on the API service.
 services:
   - type: web
     name: oxbow-project
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Render.Dockerfile
-    plan: 1c-2g
+    plan: 0.5c-512mb
     region: frankfurt
     autoDeployTrigger: "off"
     maxShutdownDelaySeconds: 150
