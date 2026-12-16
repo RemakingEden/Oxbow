@@ -265,4 +265,25 @@ void main() {
     await closing;
     expect(closed, isTrue);
   });
+  test('close waits for a pending observation image read', () async {
+    final selected = shared.spots.first;
+    final rows = await shared.refreshHistory(selected);
+    final pending = Completer<List<int>>();
+    final started = Completer<void>();
+    api.imageHandler = () {
+      started.complete();
+      return pending.future;
+    };
+    final read = shared.observationImage(selected, rows.single);
+    final rejected = expectLater(read, throwsA(isA<SpotReadFailure>()));
+    await started.future;
+    var closed = false;
+    final closing = shared.close().then((_) => closed = true);
+    await Future<void>.delayed(Duration.zero);
+    expect(closed, isFalse);
+    pending.complete(referenceBytes);
+    await rejected;
+    await closing;
+    expect(closed, isTrue);
+  });
 }

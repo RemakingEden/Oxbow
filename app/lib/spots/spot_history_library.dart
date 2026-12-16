@@ -22,6 +22,7 @@ class SpotHistoryLibrary {
   final _historyLifetimes = <String, int>{};
   final _historyFlights = <String, Future<List<PublishedObservation>>>{};
   final _pendingFlights = <Future<List<PublishedObservation>>>{};
+  final _pendingImageFlights = <Future<File>>{};
   final _knownHistory = <String, List<PublishedObservation>>{};
 
   void removeScope(String scope) {
@@ -103,6 +104,23 @@ class SpotHistoryLibrary {
   Future<File> observationImage(
     ScopedSpot selected,
     PublishedObservation observation,
+  ) {
+    final flight = _readObservationImage(selected, observation);
+    _pendingImageFlights.add(flight);
+    flight.then<void>(
+      (_) {
+        _pendingImageFlights.remove(flight);
+      },
+      onError: (Object _) {
+        _pendingImageFlights.remove(flight);
+      },
+    );
+    return flight;
+  }
+
+  Future<File> _readObservationImage(
+    ScopedSpot selected,
+    PublishedObservation observation,
   ) async {
     final lifetime = _historyLifetimes[spotScope(selected.project)] ?? 0;
     try {
@@ -155,9 +173,14 @@ class SpotHistoryLibrary {
 
   Future<void> close() async {
     await Future.wait(
-      _pendingFlights.toList().map(
-        (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
-      ),
+      [
+        ..._pendingFlights.toList().map(
+          (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
+        ),
+        ..._pendingImageFlights.toList().map(
+          (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
+        ),
+      ],
     );
   }
 }

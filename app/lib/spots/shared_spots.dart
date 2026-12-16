@@ -47,6 +47,7 @@ class SharedSpots extends ChangeNotifier {
   final _errors = <String, String>{};
   final _flights = <String, Future<void>>{};
   final _referenceFlights = <String, Future<File>>{};
+  final _pendingReferenceFlights = <Future<File>>{};
   final _versions = <String, int>{};
   final _again = <String>{};
   final _loading = <String>{};
@@ -364,11 +365,13 @@ class SharedSpots extends ChangeNotifier {
     if (active != null) return active;
     late final Future<File> flight;
     flight = _readReference(selected).whenComplete(() {
+      _pendingReferenceFlights.remove(flight);
       if (identical(_referenceFlights[key], flight)) {
         _referenceFlights.remove(key);
       }
     });
     _referenceFlights[key] = flight;
+    _pendingReferenceFlights.add(flight);
     return flight;
   }
 
@@ -595,6 +598,11 @@ class SharedSpots extends ChangeNotifier {
     _api.close();
     await _opening;
     await Future.wait(_flights.values.toList());
+    await Future.wait(
+      _pendingReferenceFlights.toList().map(
+        (flight) => flight.then<void>((_) {}, onError: (Object _) {}),
+      ),
+    );
     await _history.close();
     await _cache?.close();
     super.dispose();
