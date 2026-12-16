@@ -123,7 +123,9 @@ class SpotHistoryLibrary {
       final cache = await _historyCache(selected, lifetime);
       final known =
           _knownHistory[selected.key] ??
-          await _trackImageCache(cache.history(selected));
+          await _trackImageCache<List<PublishedObservation>>(
+            cache.history(selected),
+          );
       _checkHistorySource(selected, lifetime);
       if (!known.any(
         (row) => jsonEncode(row.toJson()) == jsonEncode(observation.toJson()),
