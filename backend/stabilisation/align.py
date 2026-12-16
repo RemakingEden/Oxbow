@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 from pathlib import Path
 
 import cv2
@@ -34,7 +35,8 @@ class RejectedAlignment(Exception):
 def load_image(path: Path) -> Image.Image:
     try:
         with Image.open(path) as opened:
-            if opened.width * opened.height > MAX_DECODED_PIXELS:
+            max_pixels = int(os.environ.get("STABILISATION_MAX_DECODED_PIXELS", MAX_DECODED_PIXELS))
+            if opened.width * opened.height > max_pixels:
                 raise RejectedAlignment("image_too_large")
             opened.load()
             return ImageOps.exif_transpose(opened).convert("RGB")

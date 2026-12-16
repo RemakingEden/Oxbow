@@ -27,14 +27,19 @@ project can slow down or run out of memory. The low-cost AWS micro deployment
 also has limited capacity; the larger AWS deployment gives alignment its own
 worker with more memory.
 
+To leave memory for the API, this small Render service asks current Android
+clients to upload photos at a maximum edge of 1200 pixels and rejects photos
+over 1.5 million pixels for alignment. Older clients and other uploaders can
+still send larger photos, but those photos will not align. This limit also
+applies to the reference photo, so use a current app when creating a spot.
+
 If it runs out of memory, increase the service plan in Render; the 2 GB plan
 is $25/month for the service, making the estimated total $32.55/month.
 
 ## Deploy and join
 
-1. Select the button in the README and sign in to Render. Confirm that the
-   repository branch is `feat/render-one-click-deploy` and **Blueprint Path**
-   is `render.yaml`. Correct either field if Render shows something else.
+1. Select the button in the README and sign in to Render. Confirm that
+   **Blueprint Path** is `render.yaml`.
 2. Give the Blueprint a name and enter your project's public name for
    `PROJECT_NAME`. Enter a unique administrator password of at least eight
    characters for `ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD`.

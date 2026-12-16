@@ -124,6 +124,15 @@ def test_oversized_decoded_image_is_rejected_before_output(tmp_path):
     assert not output_path.exists()
 
 
+def test_deployment_pixel_limit_rejects_large_photo_before_decode(tmp_path, monkeypatch):
+    reference_path, source_path = write_pair(tmp_path, textured_reference(), textured_reference())
+    monkeypatch.setenv("STABILISATION_MAX_DECODED_PIXELS", "76799")
+
+    result = align(reference_path, source_path, "sift_similarity", tmp_path / "aligned.png")
+
+    assert result == {"status": "rejected", "code": "image_too_large"}
+
+
 def test_exif_orientation_is_applied_before_alignment(tmp_path):
     reference = textured_reference()
     stored = Image.fromarray(reference).transpose(Image.Transpose.ROTATE_90)

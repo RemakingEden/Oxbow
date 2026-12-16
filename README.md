@@ -27,7 +27,7 @@ photo storage, and SIFT photo alignment. The guided setup starts at about
 headroom than the larger AWS deployment. It may slow down or restart when many
 people use the project at once. Review the services and cost before deploying.
 
-[![Deploy Oxbow project with photo alignment to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RemakingEden/oxbow/tree/feat/render-one-click-deploy)
+[![Deploy Oxbow project with photo alignment to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RemakingEden/oxbow)
 
 See the [Render deployment guide](docs/render-deployment.md) for setup,
 passwords, costs, backups, and updates. The [AWS deployment guide](backend/README.md#deploy-a-project-on-aws)
