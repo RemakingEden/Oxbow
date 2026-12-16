@@ -11,9 +11,7 @@ abstract class CaptureGallery {
 class AndroidCaptureGallery implements CaptureGallery {
   const AndroidCaptureGallery();
 
-  static const _channel = MethodChannel(
-    'org.oxbow/capture_gallery',
-  );
+  static const _channel = MethodChannel('org.oxbow/capture_gallery');
 
   @override
   Future<void> publish(String id, File original, ImageFacts image) async {
