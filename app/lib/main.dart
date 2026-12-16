@@ -167,16 +167,22 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
       if (navigator == null) return;
       final link = _pendingLink!;
       _pendingLink = null;
+      final savedProject = _controller!.projects
+          .where((project) => project.baseUrl == link.projectUrl)
+          .firstOrNull;
+      if (link.spotId == null &&
+          savedProject != null &&
+          _controller!.isEnabled(savedProject)) {
+        navigator.popUntil((route) => route.isFirst);
+        return;
+      }
       _linkScreenOpen = true;
-      final autoOpen = _controller!.projects.any(
-        (project) => project.baseUrl == link.projectUrl,
-      );
       navigator
           .push<void>(
             MaterialPageRoute(
               builder: (_) => IncomingProjectScreen(
                 link: link,
-                autoOpen: autoOpen,
+                autoOpen: savedProject != null,
                 controller: _controller!,
                 sharedSpots: _sharedSpots,
                 accessApi: _accessApi!,

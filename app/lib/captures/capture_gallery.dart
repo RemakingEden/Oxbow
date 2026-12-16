@@ -12,7 +12,7 @@ class AndroidCaptureGallery implements CaptureGallery {
   const AndroidCaptureGallery();
 
   static const _channel = MethodChannel(
-    'org.rewilding.rewilding_app/capture_gallery',
+    'org.oxbow/capture_gallery',
   );
 
   @override

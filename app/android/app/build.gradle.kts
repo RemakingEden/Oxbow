@@ -50,7 +50,7 @@ if (!hasFeatureSigning && listOf(
 }
 
 android {
-    namespace = "org.rewilding.rewilding_app"
+    namespace = "org.oxbow"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -60,9 +60,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.rewilding.rewilding_app"
+        applicationId = "org.oxbow"
         minSdk = 24
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         manifestPlaceholders["appLabel"] = if (featureId == null) "Oxbow" else "Oxbow feature"
@@ -94,6 +94,8 @@ android {
             }
         }
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (featureId != null) {
                 applicationIdSuffix = ".feature.$featureId"
             }

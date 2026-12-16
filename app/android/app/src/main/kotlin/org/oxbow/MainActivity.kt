@@ -1,4 +1,4 @@
-package org.rewilding.rewilding_app
+package org.oxbow
 
 import android.content.pm.PackageManager
 import io.flutter.embedding.engine.FlutterEngine
@@ -58,7 +58,7 @@ class MainActivity : FlutterActivity() {
     }
 
     companion object {
-        private const val SENSORS_CHANNEL = "org.rewilding.rewilding_app/orientation_sensors"
+        private const val SENSORS_CHANNEL = "org.oxbow/orientation_sensors"
         private const val SENSORS_PERMISSION = "android.permission.OTHER_SENSORS"
         private const val SENSORS_REQUEST_CODE = 6001
     }

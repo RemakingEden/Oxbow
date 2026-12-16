@@ -1,4 +1,4 @@
-package org.rewilding.rewilding_app
+package org.oxbow
 
 import android.Manifest
 import android.content.ContentValues
@@ -165,7 +165,7 @@ internal class CaptureGallery(
     }
 
     companion object {
-        private const val CHANNEL = "org.rewilding.rewilding_app/capture_gallery"
+        private const val CHANNEL = "org.oxbow/capture_gallery"
         private const val PERMISSION_REQUEST_CODE = 6002
         private const val GALLERY_PATH = "Pictures/Oxbow/"
     }

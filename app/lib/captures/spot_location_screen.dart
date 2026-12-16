@@ -242,7 +242,7 @@ class _SpotLocationScreenState extends State<SpotLocationScreen> {
                 if (configuration.isValid)
                   TileLayer(
                     urlTemplate: configuration.tileUrl,
-                    userAgentPackageName: 'org.rewilding.rewilding_app',
+                    userAgentPackageName: 'org.oxbow',
                     maxNativeZoom: 19,
                     tileProvider: widget.createTileProvider?.call(),
                   ),
