@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:rewilding_app/access/administrator_secret_format.dart';
 import 'package:rewilding_app/access/project_access_api.dart';
 import 'package:rewilding_app/projects/project_api.dart';
 
@@ -53,7 +54,7 @@ void main() {
           request.url.toString(),
           'https://meadow.example.org/survey/api/v1/access',
         );
-        expect(request.headers['Authorization'], 'Bearer $secret');
+        expect(request.headers['Authorization'], administratorAuthorization(secret));
         expect(request.headers['X-Rewilding-Installation'], id);
         return http.Response(
           jsonEncode(access(admin: true, create: true)),

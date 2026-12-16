@@ -36,44 +36,34 @@ test("Render-generated 256-bit administrator secrets are accepted", () => {
     readConfig({ ...required, ADMIN_SECRET: secret }).adminSecret,
     secret,
   );
-  assert.throws(() =>
-    readConfig({ ...required, ADMIN_SECRET: secret.slice(0, -1) }),
+  assert.equal(
+    readConfig({ ...required, ADMIN_SECRET: secret.slice(0, -1) }).adminSecret,
+    secret.slice(0, -1),
   );
 });
 
-test("four or more passphrase words are accepted without an upper word limit", () => {
-  const passphrase = "planet meadow copper velvet";
-  assert.equal(
-    readConfig({ ...required, ADMIN_SECRET: passphrase }).adminSecret,
-    passphrase,
-  );
-  const manyWords = Array(20).fill("planet").join(" ");
-  assert.equal(
-    readConfig({ ...required, ADMIN_SECRET: manyWords }).adminSecret,
-    manyWords,
-  );
-  for (const value of [
-    "planet meadow copper",
-    "planet meadow copper Velvet",
-    "planet  meadow copper velvet",
-    "planet-meadow-copper-velvet",
-  ]) {
-    assert.throws(() => readConfig({ ...required, ADMIN_SECRET: value }));
+test("administrator password accepts eight or more user-chosen characters", () => {
+  for (const value of ["12345678", "Words with SPACES!", "café 🔑🚪🌳"]) {
+    assert.equal(
+      readConfig({ ...required, ADMIN_SECRET: value }).adminSecret,
+      value,
+    );
   }
+  assert.throws(() => readConfig({ ...required, ADMIN_SECRET: "1234567" }));
 });
 
-test("Render's descriptive passphrase prompt configures administrator access", () => {
-  const passphrase = "planet meadow copper velvet";
+test("Render's password prompt configures administrator access", () => {
+  const password = "Words with SPACES!";
   const render = {
     DATABASE_URL: required.DATABASE_URL,
-    ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES: passphrase,
+    ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD: password,
   };
-  assert.equal(readConfig(render).adminSecret, passphrase);
+  assert.equal(readConfig(render).adminSecret, password);
+  assert.equal(readConfig({ ...required, ...render }).adminSecret, password);
   assert.throws(() =>
     readConfig({
       ...render,
-      ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES:
-        "planet meadow copper",
+      ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD: "short",
     }),
   );
 });

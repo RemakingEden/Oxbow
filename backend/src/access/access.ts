@@ -46,8 +46,17 @@ export async function resolveAccess(
   const authorization = request.headers.authorization;
   let isAdministrator = false;
   if (authorization !== undefined) {
-    const match = /^Bearer (.+)$/i.exec(authorization);
-    const candidate = match?.[1];
+    const legacy = /^Bearer (.+)$/i.exec(authorization)?.[1];
+    const encoded = /^Oxbow ([A-Za-z0-9_-]+={0,2})$/i.exec(authorization)?.[1];
+    const decoded =
+      encoded && Buffer.from(encoded, "base64url").toString("utf8");
+    const candidate =
+      encoded &&
+      decoded &&
+      Buffer.from(decoded, "utf8").toString("base64url") ===
+        encoded.replace(/=+$/, "")
+        ? decoded
+        : legacy;
     const digest = (value: string) =>
       createHash("sha256").update(value).digest();
     if (

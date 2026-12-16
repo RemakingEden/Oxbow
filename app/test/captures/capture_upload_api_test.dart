@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:rewilding_app/access/administrator_secret_format.dart';
 import 'package:rewilding_app/captures/capture_files.dart';
 import 'package:rewilding_app/captures/capture_record.dart';
 import 'package:rewilding_app/captures/capture_upload.dart';
@@ -309,7 +310,7 @@ void main() {
           'a' * 64;
       await api.upload(record, files);
       expect(calls.first.headers.containsKey('authorization'), isFalse);
-      expect(calls.last.headers['authorization'], 'Bearer ${'a' * 64}');
+      expect(calls.last.headers['authorization'], administratorAuthorization('a' * 64));
     },
   );
   test('changed installation never receives credentials or image', () async {

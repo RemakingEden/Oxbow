@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_contract_limits.dart';
+import '../access/administrator_secret_format.dart';
 import '../projects/project_api.dart';
 import '../projects/project.dart';
 import '../access/administrator_secrets.dart';
@@ -113,7 +114,9 @@ class CaptureReviewApi {
       } catch (_) {
         // Staging remains available to visitors if secure storage is unavailable.
       }
-      if (secret != null) request.headers['Authorization'] = 'Bearer $secret';
+      if (secret != null) {
+        request.headers['Authorization'] = administratorAuthorization(secret);
+      }
       request.fields['metadata'] = jsonEncode({
         'captureId': intent.id,
         'spotId': intent.spotId,

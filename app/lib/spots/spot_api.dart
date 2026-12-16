@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_contract_limits.dart';
+import '../access/administrator_secret_format.dart';
 import '../projects/project.dart';
 import '../projects/project_api.dart';
 import 'shared_spot.dart';
@@ -77,7 +78,7 @@ class SpotApi {
     )..followRedirects = false;
     request.headers['Content-Type'] = 'application/json';
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    request.headers['Authorization'] = 'Bearer $secret';
+    request.headers['Authorization'] = administratorAuthorization(secret);
     request.body = jsonEncode({
       'descriptionMarkdown': markdown,
       'expectedRevision': current.revision,
@@ -167,7 +168,7 @@ class SpotApi {
     request.headers['X-Rewilding-Installation'] = project.installationId;
     final secret = _administratorSecrets[spotScope(project)];
     if (secret != null && !suffix.startsWith('/api/v1/spots?')) {
-      request.headers['Authorization'] = 'Bearer $secret';
+      request.headers['Authorization'] = administratorAuthorization(secret);
     }
     final response = await attempt.client.send(request);
     attempt.check();
@@ -362,7 +363,7 @@ class SpotApi {
       abortTrigger: attempt.cancelled.future,
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    request.headers['Authorization'] = 'Bearer $secret';
+    request.headers['Authorization'] = administratorAuthorization(secret);
     final response = await attempt.client.send(request);
     attempt.check();
     if (response.statusCode == 401 || response.statusCode == 403) {
@@ -391,7 +392,7 @@ class SpotApi {
       abortTrigger: attempt.cancelled.future,
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    request.headers['Authorization'] = 'Bearer $secret';
+    request.headers['Authorization'] = administratorAuthorization(secret);
     final response = await attempt.client.send(request);
     attempt.check();
     if (response.statusCode == 401 || response.statusCode == 403) {

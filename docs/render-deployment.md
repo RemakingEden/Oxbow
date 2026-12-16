@@ -31,25 +31,28 @@ is $25/month for the service, making the estimated total $32.55/month.
    repository branch is `feat/render-one-click-deploy` and **Blueprint Path**
    is `render.yaml`. Correct either field if Render shows something else.
 2. Give the Blueprint a name and enter your project's public name for
-   `PROJECT_NAME`. Use a password manager to generate at least four random
-   lowercase words, separated by single spaces, and enter them for
-   `ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES`. Review the
+   `PROJECT_NAME`. Enter a unique administrator password of at least eight
+   characters for `ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD`.
+   A longer password or a multiword passphrase works. Use a password manager
+   to create and store one that is difficult to guess. Review the
    services and their cost, then select **Deploy
    Blueprint**. Wait for the API service to show a successful deployment.
 3. Open the API service's `https://…onrender.com` URL and add
    `/api/v1/project` to check its public project name. Copy only the base URL
    into Oxbow's **Projects → Join project** screen.
 4. To create spots when visitor spot creation is restricted, type the same
-   passphrase into Oxbow's **Administrator access** screen. Keep it private and
+   password into Oxbow's **Administrator access** screen. Keep it private and
    save it in a password manager. It is the credential for this project alone.
 
-Render prompts for the passphrase during the first Blueprint deployment; it
-does not suggest one. Generate the words randomly in a password manager rather
-than choosing a memorable phrase yourself. The backend checks the passphrase
-format when it starts. An invalid value prevents startup, so correct
-the passphrase in the service's **Environment** page if deployment fails. Use
-an Oxbow app version that supports passphrases before trying to unlock a Render
-project. Existing saved hexadecimal and base64 credentials still work.
+Render prompts for the password during the first Blueprint deployment; it
+does not suggest one or enforce complexity. The backend rejects passwords
+shorter than eight characters when it starts. The currently published Android APK accepts only
+64-character hexadecimal credentials, so use an updated app before trying to
+unlock a project with a different password. Existing saved credentials still
+work. For an existing Render deployment, edit the current administrator
+credential on the service's **Environment** page to change it. Deploy the new
+backend version before choosing a password outside the older passphrase format.
+Blueprint sync does not prompt for a new value.
 
 ## Data and updates
 

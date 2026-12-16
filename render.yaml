@@ -22,8 +22,7 @@ services:
         value: 3000
       - key: PHOTO_DIRECTORY
         value: /app/data/photos
-      # Render shows only the key beside its input, so include the rule here.
-      - key: ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES
+      - key: ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD
         sync: false
       - key: PROJECT_NAME
         sync: false
