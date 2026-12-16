@@ -231,7 +231,9 @@ class CaptureUploadApi {
       confirm.headers['Accept'] = 'application/json';
       confirm.headers['Content-Type'] = 'application/json';
       confirm.headers['X-Rewilding-Installation'] = intent.projectId;
-      if (secret != null) confirm.headers['Authorization'] = 'Bearer $secret';
+      if (secret != null) {
+        confirm.headers['Authorization'] = administratorAuthorization(secret);
+      }
       confirm.body = jsonEncode({
         'spotId': intent.spotId,
         'metadata': jsonDecode(job.metadataJson),
@@ -255,7 +257,9 @@ class CaptureUploadApi {
       )..followRedirects = false;
       request.headers['Accept'] = 'application/json';
       request.headers['X-Rewilding-Installation'] = intent.projectId;
-      if (secret != null) request.headers['Authorization'] = 'Bearer $secret';
+      if (secret != null) {
+        request.headers['Authorization'] = administratorAuthorization(secret);
+      }
       request.fields['metadata'] = job.metadataJson;
       request.files.add(
         http.MultipartFile.fromBytes(
