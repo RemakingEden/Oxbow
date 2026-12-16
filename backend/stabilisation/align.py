@@ -1,4 +1,4 @@
-"""Bounded source-to-reference registration for full-resolution images."""
+"""Bounded source-to-reference registration for uploaded images."""
 
 from __future__ import annotations
 
@@ -35,11 +35,22 @@ class RejectedAlignment(Exception):
 def load_image(path: Path) -> Image.Image:
     try:
         with Image.open(path) as opened:
+            if opened.width * opened.height > MAX_DECODED_PIXELS:
+                raise RejectedAlignment("image_too_large")
             max_pixels = int(os.environ.get("STABILISATION_MAX_DECODED_PIXELS", MAX_DECODED_PIXELS))
             if opened.width * opened.height > max_pixels:
-                raise RejectedAlignment("image_too_large")
+                scale = math.sqrt(max_pixels / (opened.width * opened.height))
+                target = (max(1, int(opened.width * scale)),
+                          max(1, int(opened.height * scale)))
+                opened.draft("RGB", target)
             opened.load()
-            return ImageOps.exif_transpose(opened).convert("RGB")
+            image = ImageOps.exif_transpose(opened).convert("RGB")
+            if image.width * image.height > max_pixels:
+                scale = math.sqrt(max_pixels / (image.width * image.height))
+                image = image.resize((max(1, int(image.width * scale)),
+                                      max(1, int(image.height * scale))),
+                                     Image.Resampling.LANCZOS)
+            return image
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise RejectedAlignment("invalid_image") from None
 

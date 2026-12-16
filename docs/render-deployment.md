@@ -28,10 +28,11 @@ also has limited capacity; the larger AWS deployment gives alignment its own
 worker with more memory.
 
 To leave memory for the API, this small Render service asks current Android
-clients to upload photos at a maximum edge of 1200 pixels and rejects photos
-over 1.5 million pixels for alignment. Older clients and other uploaders can
-still send larger photos, but those photos will not align. This limit also
-applies to the reference photo, so use a current app when creating a spot.
+clients to upload photos at a maximum edge of 1200 pixels. It also reduces
+larger stored photos to at most 1.5 million pixels for alignment, including
+reference photos uploaded before this setting changed. The uploaded original
+is retained. Photos over the general 20 million pixel alignment limit are
+rejected. A busy service can still run out of memory on the 512 MB plan.
 
 If it runs out of memory, increase the service plan in Render; the 2 GB plan
 is $25/month for the service, making the estimated total $32.55/month.

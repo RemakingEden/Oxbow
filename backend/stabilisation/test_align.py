@@ -124,13 +124,19 @@ def test_oversized_decoded_image_is_rejected_before_output(tmp_path):
     assert not output_path.exists()
 
 
-def test_deployment_pixel_limit_rejects_large_photo_before_decode(tmp_path, monkeypatch):
-    reference_path, source_path = write_pair(tmp_path, textured_reference(), textured_reference())
-    monkeypatch.setenv("STABILISATION_MAX_DECODED_PIXELS", "76799")
+def test_deployment_pixel_limit_downsizes_existing_large_reference(tmp_path, monkeypatch):
+    reference = cv2.resize(textured_reference(), (2000, 1500))
+    source = cv2.warpAffine(reference, np.float32([[1, 0, 8], [0, 1, -6]]),
+                            (2000, 1500))
+    reference_path, source_path = write_pair(tmp_path, reference, source)
+    monkeypatch.setenv("STABILISATION_MAX_DECODED_PIXELS", "1500000")
+    output_path = tmp_path / "aligned.png"
 
-    result = align(reference_path, source_path, "sift_similarity", tmp_path / "aligned.png")
+    result = align(reference_path, source_path, "sift_similarity", output_path)
 
-    assert result == {"status": "rejected", "code": "image_too_large"}
+    assert result["status"] == "succeeded"
+    with Image.open(output_path) as output:
+        assert output.width * output.height <= 1_500_000
 
 
 def test_exif_orientation_is_applied_before_alignment(tmp_path):
