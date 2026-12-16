@@ -1490,7 +1490,7 @@ components:
           nullable: true
           additionalProperties: false
           required: [maxEdge, quality]
-          description: Optional project policy for the JPEG sent by a compatible app. Null or absence means upload the captured original.
+          description: Project policy for the JPEG prepared on the phone and enforced by the backend. Null or absence means upload the captured original.
           properties:
             maxEdge:
               type: integer
@@ -1500,3 +1500,8 @@ components:
               type: integer
               minimum: 40
               maximum: 95
+            maxBytes:
+              type: integer
+              minimum: 1
+              maximum: 26214400
+              description: Optional server-enforced maximum upload JPEG size in bytes.

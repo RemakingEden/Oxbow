@@ -1,6 +1,6 @@
 # Oxbow mobile app
 
-This Flutter app connects to independently hosted Oxbow projects. These setup and build steps are for app contributors; to run only a project backend, use the [repository quick start](../README.md#run-it-locally).
+This Flutter app connects to independently hosted Oxbow projects. These setup and build steps are for app contributors; to run only a project backend, use the [repository quick start](../README.md#deploy-a-local-backend).
 
 ## Develop locally
 

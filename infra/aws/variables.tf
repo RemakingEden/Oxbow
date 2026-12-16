@@ -132,6 +132,7 @@ variable "spot_removal_days" {
 variable "upload_image_compression" { type = bool }
 variable "upload_image_max_edge" { type = number }
 variable "upload_image_quality" { type = number }
+variable "upload_image_max_bytes" { type = number }
 
 variable "enable_ip_rate_limit" {
   type        = bool

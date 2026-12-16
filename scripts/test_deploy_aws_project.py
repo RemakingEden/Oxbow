@@ -38,7 +38,8 @@ class DeployAwsProjectTests(unittest.TestCase):
         del self.values["AWS_ACTIVE_DB_NAME"]
         self.assertEqual(options["stabilisation_enabled"], "false")
         self.assertEqual(options["stabilisation_only_default"], "false")
-        self.assertEqual(options["upload_image_compression"], "false")
+        self.assertEqual(options["upload_image_compression"], "true")
+        self.assertEqual(options["upload_image_max_bytes"], "8388608")
         self.values["DISPLAY_IMAGE_COMPRESSION"] = "true"
         self.assertNotIn("display_image_compression", deploy.settings(self.values, "123456789012", "abc1234"))
         self.values["UPLOAD_IMAGE_COMPRESSION"] = "true"

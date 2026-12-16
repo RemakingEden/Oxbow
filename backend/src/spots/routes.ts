@@ -13,6 +13,7 @@ import {
 import type { PhotoStorage } from "./photo_storage.js";
 import { DisplayImages } from "./display_images.js";
 import { SpotStorage } from "./spot_storage.js";
+import { enforceUploadImage } from "./upload_image_policy.js";
 import { SpotRemoval } from "./spot_removal.js";
 import { ObservationRemoval } from "./observation_removal.js";
 import type { DerivedStorage } from "../stabilisation/derived_storage.js";
@@ -58,7 +59,9 @@ function failure(reply: FastifyReply, error: unknown) {
     return reply.code(error.statusCode).send({ error: error.message });
   const code = fastifyErrorCode(error);
   if (code === "FST_REQ_FILE_TOO_LARGE")
-    return reply.code(413).send({ error: "Photograph exceeds 25 MiB" });
+    return reply
+      .code(413)
+      .send({ error: "Photograph exceeds the upload size limit" });
   if (code?.startsWith("FST_"))
     return reply.code(400).send({ error: "Invalid multipart capture request" });
   return reply.code(503).send({
@@ -136,7 +139,7 @@ export function registerSpots(
       files: 1,
       fields: 1,
       parts: 2,
-      fileSize: maxImageBytes,
+      fileSize: config.uploadImageMaxBytes ?? maxImageBytes,
       fieldSize: maxMetadataBytes,
       fieldNameSize: 100,
       headerPairs: 50,
@@ -239,6 +242,7 @@ export function registerSpots(
           ),
         );
         verifyBytes(bytes, metadata.image);
+        await enforceUploadImage(bytes, config);
         if (!access.isAdministrator && moderation) {
           const complete = await pool.query(
             "SELECT 1 FROM observations WHERE observation_id=$1 AND state='complete'",
@@ -277,6 +281,7 @@ export function registerSpots(
           ),
         );
         verifyBytes(bytes, metadata.image);
+        await enforceUploadImage(bytes, config);
         if (!access.isAdministrator && moderation) {
           const complete = await pool.query(
             "SELECT 1 FROM observations WHERE observation_id=$1 AND state='complete'",

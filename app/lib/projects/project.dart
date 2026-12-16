@@ -70,29 +70,46 @@ class StabilisationConfiguration {
 }
 
 class UploadImagePolicy {
-  const UploadImagePolicy({required this.maxEdge, required this.quality});
+  const UploadImagePolicy({
+    required this.maxEdge,
+    required this.quality,
+    this.maxBytes,
+  });
 
   final int maxEdge;
   final int quality;
+  final int? maxBytes;
 
   factory UploadImagePolicy.fromJson(Object? value) {
     if (value is! Map<String, dynamic> ||
-        value.length != 2 ||
+        (value.length != 2 && value.length != 3) ||
+        value.keys.any(
+          (key) => !['maxEdge', 'quality', 'maxBytes'].contains(key),
+        ) ||
         value['maxEdge'] is! int ||
         value['quality'] is! int ||
         (value['maxEdge'] as int) < 320 ||
         (value['maxEdge'] as int) > 4096 ||
         (value['quality'] as int) < 40 ||
-        (value['quality'] as int) > 95) {
+        (value['quality'] as int) > 95 ||
+        (value.containsKey('maxBytes') &&
+            (value['maxBytes'] is! int ||
+                (value['maxBytes'] as int) < 1 ||
+                (value['maxBytes'] as int) > 25 * 1024 * 1024))) {
       throw const FormatException('Invalid upload image policy');
     }
     return UploadImagePolicy(
       maxEdge: value['maxEdge'] as int,
       quality: value['quality'] as int,
+      maxBytes: value['maxBytes'] as int?,
     );
   }
 
-  Map<String, int> toJson() => {'maxEdge': maxEdge, 'quality': quality};
+  Map<String, int> toJson() {
+    final result = {'maxEdge': maxEdge, 'quality': quality};
+    if (maxBytes != null) result['maxBytes'] = maxBytes!;
+    return result;
+  }
 }
 
 class Project {

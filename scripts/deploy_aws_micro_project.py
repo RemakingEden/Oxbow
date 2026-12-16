@@ -118,9 +118,10 @@ def settings(values: dict[str, str], account: str, revision: str) -> tuple[dict[
         "SPOT_DAILY_UPLOAD_BYTES": integer("SPOT_DAILY_UPLOAD_BYTES", "0", 0, 1000000000000),
         "SPOT_MIN_PUBLICATION_INTERVAL_SECONDS": integer("SPOT_MIN_PUBLICATION_INTERVAL_SECONDS", "3600", 0, 604800),
         "SPOT_REMOVAL_DAYS": integer("SPOT_REMOVAL_DAYS", "30", 1, 3650),
-        "UPLOAD_IMAGE_COMPRESSION": boolean("UPLOAD_IMAGE_COMPRESSION", "false"),
+        "UPLOAD_IMAGE_COMPRESSION": boolean("UPLOAD_IMAGE_COMPRESSION", "true"),
         "UPLOAD_IMAGE_MAX_EDGE": integer("UPLOAD_IMAGE_MAX_EDGE", "2560", 320, 4096),
         "UPLOAD_IMAGE_QUALITY": integer("UPLOAD_IMAGE_QUALITY", "85", 40, 95),
+        "UPLOAD_IMAGE_MAX_BYTES": integer("UPLOAD_IMAGE_MAX_BYTES", "8388608", 1, 26214400),
     }
     if not re.fullmatch(r"[a-z][a-z0-9_]{2,62}", runtime["ACTIVE_DB_NAME"]):
         raise DeploymentError("AWS_ACTIVE_DB_NAME must be a safe PostgreSQL database name")

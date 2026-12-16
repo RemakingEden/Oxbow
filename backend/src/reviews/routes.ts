@@ -16,6 +16,7 @@ import type { DerivedStorage } from "../stabilisation/derived_storage.js";
 import { ReviewStore, type ReviewMetadata } from "./review_store.js";
 import type { PhotoStorage } from "../spots/photo_storage.js";
 import { SpotStorage } from "../spots/spot_storage.js";
+import { enforceUploadImage } from "../spots/upload_image_policy.js";
 import {
   PhotoFlagged,
   type PhotoModeration,
@@ -135,7 +136,9 @@ function failure(reply: FastifyReply, error: unknown) {
     "code" in error &&
     error.code === "FST_REQ_FILE_TOO_LARGE"
   )
-    return reply.code(413).send({ error: "Photograph exceeds 25 MiB" });
+    return reply
+      .code(413)
+      .send({ error: "Photograph exceeds the upload size limit" });
   return reply
     .code(503)
     .send({ error: "Review storage temporarily unavailable" });
@@ -186,6 +189,7 @@ export function registerReviewRoutes(
               reviewId: request.params.uuid,
             });
         });
+        await enforceUploadImage(bytes, config);
         const spotClient = await pool.connect();
         let discardClient = false;
         try {

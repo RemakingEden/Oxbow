@@ -27,13 +27,12 @@ project can slow down or run out of memory. The low-cost AWS micro deployment
 also has limited capacity; the larger AWS deployment gives alignment its own
 worker with more memory.
 
-Current Android clients use the normal upload compression: a maximum edge of
-2560 pixels and JPEG quality 85. To leave memory for the API, the small Render
-service reduces only the copy it uses for alignment to at most 1.5 million
-pixels. This also works for reference photos uploaded before this setting
-changed. The uploaded photo is retained at its upload resolution. Photos over
-the general 20 million pixel alignment limit are rejected. A busy service can
-still run out of memory on the 512 MB plan.
+Oxbow keeps the full-quality capture on the phone. For this Render deployment,
+the app uploads a separate JPEG with a maximum edge of 1000 pixels at quality
+85 and checks that it is at most 5 MiB. Render stores those exact uploaded bytes
+and refuses photos above either limit. The alignment worker can reduce larger
+stored photos to at most 1 million pixels when processing them. A busy service
+can still run out of memory on the 512 MB plan.
 
 If it runs out of memory, increase the service plan in Render; the 2 GB plan
 is $25/month for the service, making the estimated total $32.55/month.
@@ -63,13 +62,9 @@ is $25/month for the service, making the estimated total $32.55/month.
 
 Render prompts for the password during the first Blueprint deployment; it
 does not suggest one or enforce complexity. The backend rejects passwords
-shorter than eight characters when it starts. The currently published Android APK accepts only
-64-character hexadecimal credentials, so use an updated app before trying to
-unlock a project with a different password. Existing saved credentials still
-work. For an existing Render deployment, edit the current administrator
-credential on the service's **Environment** page to change it. Deploy the new
-backend version before choosing a password outside the older passphrase format.
-Blueprint sync does not prompt for a new value.
+shorter than eight characters when it starts. To change the password after
+deployment, edit the administrator credential on the service's
+**Environment** page. Blueprint sync does not prompt for a new value.
 
 ## Data and updates
 

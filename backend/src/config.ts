@@ -26,6 +26,7 @@ export interface Config {
   spotRemovalDays: number;
   displayImage: { compression: boolean; maxEdge: number; quality: number };
   uploadImage: { maxEdge: number; quality: number } | null;
+  uploadImageMaxBytes: number | null;
   nudityCheck?: { enabled: boolean; region: string | null };
   stabilisation: {
     enabled: boolean;
@@ -187,6 +188,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
     spotRemovalDays,
     displayImage: readDisplayImage(env),
     uploadImage: readUploadImage(env),
+    uploadImageMaxBytes: readUploadImageMaxBytes(env),
     nudityCheck: {
       enabled: nudityCheckEnabled === "true",
       region: env.AWS_REGION ?? null,
@@ -206,6 +208,18 @@ function readUploadImage(env: NodeJS.ProcessEnv): Config["uploadImage"] {
   if (!Number.isInteger(quality) || quality < 40 || quality > 95)
     throw new Error("UPLOAD_IMAGE_QUALITY must be between 40 and 95");
   return enabled === "true" ? { maxEdge, quality } : null;
+}
+
+function readUploadImageMaxBytes(env: NodeJS.ProcessEnv): number | null {
+  if ((env.UPLOAD_IMAGE_COMPRESSION ?? "false") !== "true") return null;
+  const maxBytes = Number(env.UPLOAD_IMAGE_MAX_BYTES ?? 8 * 1024 * 1024);
+  if (
+    !Number.isSafeInteger(maxBytes) ||
+    maxBytes < 1 ||
+    maxBytes > 25 * 1024 * 1024
+  )
+    throw new Error("UPLOAD_IMAGE_MAX_BYTES must be between 1 and 26214400");
+  return maxBytes;
 }
 
 function readDisplayImage(env: NodeJS.ProcessEnv): Config["displayImage"] {

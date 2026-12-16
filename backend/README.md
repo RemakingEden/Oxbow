@@ -33,11 +33,16 @@ start the alignment worker too.
   soon gets `429` with `Retry-After`. Cancelling an unpromoted review stage
   frees its daily upload allowance. Verified administrators bypass these
   limits and the per-spot interval.
-- `UPLOAD_IMAGE_COMPRESSION=true` tells current Android clients to upload a
+- `UPLOAD_IMAGE_COMPRESSION=true` tells Oxbow to upload a
   capture-scoped JPEG. `UPLOAD_IMAGE_MAX_EDGE` defaults to `2560` pixels and
-  `UPLOAD_IMAGE_QUALITY` to `85`. The original remains on the phone; older
-  clients upload their original JPEG. Compose passes these settings from
-  `config/.env` to the API. `DISPLAY_IMAGE_COMPRESSION=true` separately creates
+  `UPLOAD_IMAGE_QUALITY` to `85`. The original remains on the phone. When
+  compression is enabled, the API enforces the maximum edge and an 8 MiB
+  upload byte limit. Set `UPLOAD_IMAGE_MAX_BYTES` to change that byte limit;
+  Render uses 5 MiB. Both direct uploads and review staging use these limits.
+  The supplied local and AWS setups enable upload compression by default;
+  setting `UPLOAD_IMAGE_COMPRESSION=false` disables these extra bounds.
+  Compose passes the compression settings from `config/.env` to the API.
+  `DISPLAY_IMAGE_COMPRESSION=true` separately creates
   smaller JPEG viewing copies on request, without reducing upload or stored
   original bytes.
 
@@ -56,7 +61,7 @@ aligned images, and retains its ID as a tombstone so an old upload cannot
 recreate it. Failed storage cleanup retries. Copies already saved on phones
 remain there, but uploads to a removed spot are cancelled.
 
-The current Android app requests **built-in WebP quality 90** viewing copies
+The Android app requests **built-in WebP quality 90** viewing copies
 for ready aligned photos; there is no WebP quality setting to enable. This
 reduces transfer size without replacing the stored upload. In a five-photo
 pilot, the aligned images totalled 3.2 MB as WebP 90 versus 21.1 MB as PNG.

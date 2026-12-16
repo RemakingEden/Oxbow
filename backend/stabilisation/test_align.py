@@ -129,14 +129,14 @@ def test_deployment_pixel_limit_downsizes_existing_large_reference(tmp_path, mon
     source = cv2.warpAffine(reference, np.float32([[1, 0, 8], [0, 1, -6]]),
                             (2000, 1500))
     reference_path, source_path = write_pair(tmp_path, reference, source)
-    monkeypatch.setenv("STABILISATION_MAX_DECODED_PIXELS", "1500000")
+    monkeypatch.setenv("STABILISATION_MAX_DECODED_PIXELS", "1000000")
     output_path = tmp_path / "aligned.png"
 
     result = align(reference_path, source_path, "sift_similarity", output_path)
 
     assert result["status"] == "succeeded"
     with Image.open(output_path) as output:
-        assert output.width * output.height <= 1_500_000
+        assert output.width * output.height <= 1_000_000
 
 
 def test_exif_orientation_is_applied_before_alignment(tmp_path):
