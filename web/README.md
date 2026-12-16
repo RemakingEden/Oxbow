@@ -23,7 +23,9 @@ The project backend must include the public browser-read CORS support in this re
 ## Host it on your own domain
 
 The repository's GitHub Pages workflow publishes these static viewer files
-from `main`. The site's custom domain can be `oxbowapp.io`; the viewer's
+when web code reaches `main`. A maintainer can also rerun it manually from
+**Actions → Publish website → Run workflow** on `main`. The site's custom
+domain can be `oxbowapp.io`; the viewer's
 no-query URL shows its project URL welcome screen. Configure the custom
 domain in the repository's **Settings → Pages** before changing DNS. For an
 apex domain, GitHub Pages requires A records pointing to
