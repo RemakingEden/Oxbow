@@ -875,7 +875,9 @@ void main() {
         expected!.path,
       );
       old.complete(api.bytes);
-      await tester.runAsync(() => shared.reference(selected));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
       await tester.pump();
       expect(
         tester.widget<SpotPhotoTimeline>(loaded).reference!.path,
