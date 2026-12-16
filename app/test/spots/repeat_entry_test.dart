@@ -36,6 +36,13 @@ import 'package:rewilding_app/spots/published_observation.dart';
 
 class EntryApi implements SpotApi {
   RemovedSpot? removed;
+  int retryAfterSeconds = 0;
+  @override
+  Future<int> captureAvailability(
+    Project project,
+    String spotId, {
+    String? administratorSecret,
+  }) async => retryAfterSeconds;
   @override
   Future<List<RemovedSpot>> removedSpots(
     Project project,
@@ -448,6 +455,36 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('cooldown shows a dialog before the camera opens', (
+    tester,
+  ) async {
+    api.retryAfterSeconds = 3540;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SpotDetailScreen(
+          library: shared,
+          selected: shared.spots.single,
+          colour: 0xff123456,
+          captureLibrary: captures,
+        ),
+      ),
+    );
+    final takePhoto = find.byTooltip('Take another photo');
+    await waitFor(tester, takePhoto);
+    await tester.runAsync(() => tester.tap(takePhoto));
+    await waitFor(tester, find.text('A little time between photos'));
+    expect(find.text('A little time between photos'), findsOneWidget);
+    expect(
+      find.text(
+        'This project spaces out photos at each spot to keep the timeline useful and avoid too many uploads at once. You can take another photo here in about 59 minutes.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(CaptureScreen), findsNothing);
+    await tester.tap(find.text('OK'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(CaptureScreen), findsNothing);
+  });
   testWidgets(
     'scrubbing to the latest photograph keeps repeat capture anchored to the original',
     (tester) async {

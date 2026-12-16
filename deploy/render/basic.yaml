@@ -1,0 +1,39 @@
+# Oxbow project without photo alignment. Each click creates independent data.
+services:
+  - type: web
+    name: oxbow-project
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Render.Dockerfile
+    plan: 0.5c-512mb
+    region: frankfurt
+    autoDeployTrigger: "off"
+    healthCheckPath: /health/ready
+    disk:
+      name: photos
+      mountPath: /app/data/photos
+      sizeGB: 5
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oxbow-database
+          property: connectionString
+      - key: PORT
+        value: 3000
+      - key: PHOTO_DIRECTORY
+        value: /app/data/photos
+      - key: ADMIN_SECRET
+        sync: false
+      - key: PROJECT_NAME
+        sync: false
+      - key: UPLOAD_IMAGE_COMPRESSION
+        value: "true"
+      - key: STABILISATION_ENABLED
+        value: "false"
+databases:
+  - name: oxbow-database
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    postgresMajorVersion: "16"
+    region: frankfurt
+    ipAllowList: []

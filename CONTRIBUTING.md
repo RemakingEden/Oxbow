@@ -8,7 +8,8 @@ describe the approach in an issue before writing it so others can weigh in.
 
 Oxbow uses three stages:
 
-1. Create a `feature/<short-description>` or `fix/<short-description>` branch
+1. Create a `feature/<short-description>`, `fix/<short-description>`, or
+   `docs/<short-description>` branch
    from the current `development` branch. Keep each pull request focused.
 2. Open a pull request **into `development`**. Explain the user-visible change,
    link the issue if there is one, describe tests run, and call out data or API
@@ -18,13 +19,15 @@ Oxbow uses three stages:
    boundary; the Android workflow publishes an APK when app source or build
    inputs changed.
 
-Do not merge your own pull request or push directly to `main`. Maintainers may
-use a `fix/` branch from `main` for an urgent release fix, then carry that fix
-back to `development`.
+All changes, including documentation and infrastructure, follow this pull
+request flow. Do not push directly to `development` or `main`, or merge your
+own pull request. Maintainers may use a `fix/` branch from `main` for an
+urgent release fix, then carry that fix back to `development` through a pull
+request.
 
 ## Set up and find the code
 
-For a local project backend, follow the [quick start](README.md#run-a-project-backend-locally).
+For a local project backend, follow the [quick start](README.md#deploy-a-local-backend).
 For development setup and checks, use the
 [mobile](app/README.md#develop-locally),
 [backend](backend/README.md#develop-and-test), or

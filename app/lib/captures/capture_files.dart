@@ -90,6 +90,7 @@ class CaptureFiles {
     if (await destination.exists()) {
       final facts = await inspect(destination.path);
       if (facts.mediaType != 'image/jpeg' ||
+          (policy.maxBytes != null && facts.length > policy.maxBytes!) ||
           (existing != null && !existing.image.matches(facts))) {
         throw const CaptureFailure(
           'The upload image changed. The original was retained; retry needs attention.',
@@ -110,6 +111,11 @@ class CaptureFiles {
     } catch (_) {
       throw const CaptureFailure(
         'Could not prepare the upload image. The original was retained; retry save.',
+      );
+    }
+    if (policy.maxBytes != null && encoded.length > policy.maxBytes!) {
+      throw const CaptureFailure(
+        'The compressed photo exceeds this project\'s upload limit. The original was retained.',
       );
     }
     final staging = File(path.join(root.path, '$id.upload.part'));

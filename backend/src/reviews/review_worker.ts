@@ -7,6 +7,7 @@ import type { ProcessorResult } from "../stabilisation/processor_result.js";
 import type { ReviewFiles } from "./review_files.js";
 import type { ImageFacts } from "../spots/manifest.js";
 import { verifyGeneratedPng } from "../stabilisation/derived_files.js";
+import { workerErrorDetails } from "../stabilisation/worker_diagnostics.js";
 
 interface ClaimedMethod {
   review_id: string;
@@ -56,6 +57,12 @@ export class ReviewWorker {
       )
     ).rows[0];
     if (!claim) return false;
+    console.log(
+      JSON.stringify({
+        event: "stabilisation_review_started",
+        method: claim.method,
+      }),
+    );
     const outputPath = `${this.reviews.path(claim.review_id)}.${claim.method}.${token}.png`;
     let status: "succeeded" | "rejected" | "unavailable" = "unavailable";
     let code: string | null = "processor_error";
@@ -105,9 +112,16 @@ export class ReviewWorker {
           diagnostics = result.diagnostics;
         }
       }
-    } catch {
+    } catch (error) {
       status = "unavailable";
       code = "processor_error";
+      console.error(
+        JSON.stringify({
+          event: "stabilisation_review_attempt_failed",
+          method: claim.method,
+          error: workerErrorDetails(error),
+        }),
+      );
     }
     try {
       await unlink(outputPath);
@@ -142,6 +156,14 @@ export class ReviewWorker {
       `UPDATE review_stages AS stage SET state='ready' WHERE stage.review_id=$1 AND stage.state='processing'
          AND NOT EXISTS (SELECT 1 FROM review_methods AS method WHERE method.review_id=stage.review_id AND method.status IN ('pending','running'))`,
       [claim.review_id],
+    );
+    console.log(
+      JSON.stringify({
+        event: "stabilisation_review_finished",
+        method: claim.method,
+        status,
+        code,
+      }),
     );
     return true;
   }

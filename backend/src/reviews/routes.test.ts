@@ -12,6 +12,7 @@ import { ReviewStore } from "./review_store.js";
 import { ReviewFiles } from "./review_files.js";
 import { ReviewWorker } from "./review_worker.js";
 import { ClaimStore } from "../stabilisation/claim_store.js";
+import sharp from "sharp";
 
 const config = (root: string, enabled = false) =>
   readConfig({
@@ -52,6 +53,47 @@ function multipart(
     ]),
   };
 }
+
+test("a compressed project rejects an oversized review photo before staging it", async () => {
+  const f = await fixture();
+  const settings = readConfig({
+    DATABASE_URL: "postgres://localhost/test",
+    ADMIN_SECRET: "a".repeat(64),
+    PHOTO_DIRECTORY: f.root,
+    ALLOW_VISITOR_SPOT_CREATION: "true",
+    UPLOAD_IMAGE_COMPRESSION: "true",
+    UPLOAD_IMAGE_MAX_EDGE: "1000",
+    UPLOAD_IMAGE_MAX_BYTES: "5242880",
+  });
+  const app = await createApp(f.pool, settings);
+  const image = await sharp({
+    create: { width: 1001, height: 900, channels: 3, background: "green" },
+  })
+    .jpeg()
+    .toBuffer();
+  const reviewId = randomUUID();
+  const body = multipart(image);
+  try {
+    const response = await app.inject({
+      method: "PUT",
+      url: `/api/v1/staged-photos/${reviewId}`,
+      ...body,
+      headers: { ...body.headers, "x-rewilding-installation": f.id },
+    });
+    assert.equal(response.statusCode, 413, response.body);
+    assert.equal(
+      (
+        await f.pool.query("SELECT 1 FROM review_stages WHERE review_id=$1", [
+          reviewId,
+        ])
+      ).rowCount,
+      0,
+    );
+  } finally {
+    await app.close();
+    await f.close();
+  }
+});
 
 test("daily limit counts review staging once for the same capture", async () => {
   const f = await fixture();

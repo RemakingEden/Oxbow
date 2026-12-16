@@ -1,10 +1,10 @@
 # Oxbow backend
 
-One backend serves one independently owned project. For the fastest local setup, use the [repository quick start](../README.md#run-a-project-backend-locally). It runs PostgreSQL and keeps uploaded photograph bytes in a host `config/` folder. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
+One backend serves one independently owned project. For the fastest local setup, use the [repository quick start](../README.md#deploy-a-local-backend). It runs PostgreSQL and keeps uploaded photograph bytes in a host `config/` folder. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
 
 ## Run locally with Docker Compose
 
-From the repository root, follow the [quick start](../README.md#run-a-project-backend-locally)
+From the repository root, follow the [quick start](../README.md#deploy-a-local-backend)
 to create `config/.env`, `config/db/`, and `config/images/`, then run
 `docker compose --env-file config/.env up --build -d api database`. Check
 `http://127.0.0.1:3000/api/v1/project`. Keep the Compose project name and
@@ -26,18 +26,28 @@ start the alignment worker too.
   `config/images/`. Back up the database and photos together.
 - `PROJECT_DAILY_UPLOAD_COUNT`, `PROJECT_DAILY_UPLOAD_BYTES`,
   `SPOT_DAILY_UPLOAD_COUNT`, and `SPOT_DAILY_UPLOAD_BYTES` are UTC daily limits.
-  Each defaults to `0` (disabled). They are shared through PostgreSQL; a
+  The supplied deployment examples allow 24 uploads or 120 MiB per project
+  and 12 uploads or 60 MiB per spot each day. Set a limit to `0` to disable it.
+  They are shared through PostgreSQL; a
   rejected upload returns `429` with `Retry-After`.
 - `SPOT_MIN_PUBLICATION_INTERVAL_SECONDS` defaults to `3600` (one hour);
   `0` disables it. A visitor who publishes another photo at the same spot too
   soon gets `429` with `Retry-After`. Cancelling an unpromoted review stage
   frees its daily upload allowance. Verified administrators bypass these
-  limits and the per-spot interval.
-- `UPLOAD_IMAGE_COMPRESSION=true` tells current Android clients to upload a
+  limits and the per-spot interval. `GET /api/v1/spots/:spotId/capture-availability`
+  reports `retryAfterSeconds` so the app can explain the wait before opening
+  the camera. Uploads still check the interval in case another visitor
+  publishes in the meantime.
+- `UPLOAD_IMAGE_COMPRESSION=true` tells Oxbow to upload a
   capture-scoped JPEG. `UPLOAD_IMAGE_MAX_EDGE` defaults to `2560` pixels and
-  `UPLOAD_IMAGE_QUALITY` to `85`. The original remains on the phone; older
-  clients upload their original JPEG. Compose passes these settings from
-  `config/.env` to the API. `DISPLAY_IMAGE_COMPRESSION=true` separately creates
+  `UPLOAD_IMAGE_QUALITY` to `85`. The original remains on the phone. When
+  compression is enabled, the API enforces the maximum edge and an 8 MiB
+  upload byte limit. Set `UPLOAD_IMAGE_MAX_BYTES` to change that byte limit;
+  Render uses 5 MiB. Both direct uploads and review staging use these limits.
+  The supplied local and AWS setups enable upload compression by default;
+  setting `UPLOAD_IMAGE_COMPRESSION=false` disables these extra bounds.
+  Compose passes the compression settings from `config/.env` to the API.
+  `DISPLAY_IMAGE_COMPRESSION=true` separately creates
   smaller JPEG viewing copies on request, without reducing upload or stored
   original bytes.
 
@@ -56,7 +66,7 @@ aligned images, and retains its ID as a tombstone so an old upload cannot
 recreate it. Failed storage cleanup retries. Copies already saved on phones
 remain there, but uploads to a removed spot are cancelled.
 
-The current Android app requests **built-in WebP quality 90** viewing copies
+The Android app requests **built-in WebP quality 90** viewing copies
 for ready aligned photos; there is no WebP quality setting to enable. This
 reduces transfer size without replacing the stored upload. In a five-photo
 pilot, the aligned images totalled 3.2 MB as WebP 90 versus 21.1 MB as PNG.

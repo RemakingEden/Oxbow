@@ -35,6 +35,42 @@ scripts/deploy-aws-micro-project status
 
 For external DNS, point a DNS-only A record for `PROJECT_DOMAIN` at the `public_ip` printed after apply. Caddy obtains and renews its certificate once DNS resolves to that address. With `ROUTE53_ZONE_ID`, Terraform creates the A record. Check `/health/ready`, `/api/v1/project`, a real photo, and an upload retry before sharing the URL. The domain and installation identity must stay the same for saved phone projects.
 
+## Tear down a project
+
+The deployment command has no teardown mode. The instance, photo bucket,
+backup bucket, ECR repository, and administrator secret are protected against
+routine Terraform destruction. Stopping the instance still leaves its disk
+and other resources. When a project is finished, back up any database and
+photos you need to keep, then deliberately remove the entire stack:
+
+1. Keep the project's private `.env` and record its state key
+   (`projects/<slug>/micro/terraform.tfstate` by default), instance
+   ID, root EBS volume ID, photo and backup bucket names, ECR repository, and
+   secret name. Check that every name belongs to this project and that the
+   backups are usable. Do not use another project's state key or resources.
+2. Copy the Terraform files and lock file to a temporary directory. In that
+   copy only, set each `prevent_destroy` to `false`, enable `force_destroy` on
+   both S3 buckets and `force_delete` on ECR, and set the secret recovery
+   window to `0`. Initialize it against the **same** S3 state key and supply
+   the same Terraform variables as the deployment. Run `terraform plan
+   -destroy` and confirm that it only removes this project. Keep
+   the protected files in this repository unchanged.
+3. Empty both buckets before destroying: remove **all versions and delete
+   markers** from both the photo and backup buckets. Remove the project's
+   ECR images. A provider can still use the old
+   `force_destroy` and `force_delete` settings stored in state, so changing
+   the temporary files alone may not empty them. Run `terraform destroy` from
+   the temporary directory and repeat it after clearing any remaining
+   objects. Check that its state list is empty.
+4. The root volume has `delete_on_termination=false`. After the instance is
+   terminated and that specific volume is detached, delete the volume.
+   Verify that no project instance, volume, public IP, VPC, S3 bucket, or ECR
+   repository remains. A force-deleted secret can still appear briefly with
+   a `DeletedDate` while AWS finishes removing it.
+5. Only after the state is empty, remove all versions and delete markers of
+   this project's Terraform state key and `.tflock` key from the shared
+   state bucket. Leave every other project's state untouched.
+
 ## What runs and what persists
 
 Terraform owns the EC2 instance, EIP, security group, instance role, backup bucket, and any new VPC, photo bucket, ECR repository, and admin secret. The deployment command owns Docker containers and root-only runtime files on the instance. The API, worker, PostgreSQL, and proxy use Docker restart policies. PostgreSQL uses a named volume on the encrypted root disk; the instance has 1 GiB of swap. Port 22 is closed; only 80 and 443 are public. S3 access is limited to this project's photo and backup buckets.

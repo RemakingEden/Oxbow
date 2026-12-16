@@ -41,6 +41,7 @@ locals {
     UPLOAD_IMAGE_COMPRESSION              = tostring(var.upload_image_compression)
     UPLOAD_IMAGE_MAX_EDGE                 = tostring(var.upload_image_max_edge)
     UPLOAD_IMAGE_QUALITY                  = tostring(var.upload_image_quality)
+    UPLOAD_IMAGE_MAX_BYTES                = tostring(var.upload_image_max_bytes)
     ADMIN_SECRET_VERSION                  = tostring(var.admin_secret_version)
   }
 }

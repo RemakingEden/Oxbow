@@ -111,6 +111,102 @@ test("invalid JPEG facts do not consume the daily upload allowance", async () =>
   }
 });
 
+test("a compressed project stores the upload JPEG unchanged and rejects a larger one", async () => {
+  const f = await fixture();
+  const settings = readConfig({
+    DATABASE_URL: "postgres://localhost/test",
+    ADMIN_SECRET: secret,
+    PHOTO_DIRECTORY: f.root,
+    ALLOW_VISITOR_SPOT_CREATION: "true",
+    UPLOAD_IMAGE_COMPRESSION: "true",
+    UPLOAD_IMAGE_MAX_EDGE: "1000",
+    UPLOAD_IMAGE_MAX_BYTES: "5242880",
+  });
+  const app = await createApp(f.pool, settings);
+  const makeJpeg = (width: number) =>
+    sharp({ create: { width, height: 900, channels: 3, background: "green" } })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+  const send = async (image: Buffer) => {
+    const metadata = manifest();
+    metadata.image.checksum = createHash("sha256").update(image).digest("hex");
+    metadata.image.length = image.length;
+    const body = multipart(metadata, image);
+    const response = await app.inject({
+      method: "PUT",
+      url: `/api/v1/spots/${randomUUID()}`,
+      ...body,
+      headers: { ...body.headers, "x-rewilding-installation": f.id },
+    });
+    return { response, metadata };
+  };
+  try {
+    const accepted = await makeJpeg(1000);
+    const saved = await send(accepted);
+    assert.equal(saved.response.statusCode, 200, saved.response.body);
+    assert.deepEqual(
+      await new PhotoFiles(f.root).original(
+        saved.metadata.observationId,
+        saved.metadata.image,
+      ),
+      accepted,
+    );
+    const denied = await send(await makeJpeg(1001));
+    assert.equal(denied.response.statusCode, 413, denied.response.body);
+  } finally {
+    await app.close();
+    await f.close();
+  }
+});
+
+test("a compressed project refuses an upload above its byte limit", async () => {
+  const f = await fixture();
+  const image = await sharp({
+    create: { width: 1000, height: 900, channels: 3, background: "green" },
+  })
+    .jpeg({ quality: 85 })
+    .toBuffer();
+  const settings = readConfig({
+    DATABASE_URL: "postgres://localhost/test",
+    ADMIN_SECRET: secret,
+    PHOTO_DIRECTORY: f.root,
+    ALLOW_VISITOR_SPOT_CREATION: "true",
+    UPLOAD_IMAGE_COMPRESSION: "true",
+    UPLOAD_IMAGE_MAX_EDGE: "1000",
+    UPLOAD_IMAGE_MAX_BYTES: String(image.length - 1),
+  });
+  const app = await createApp(f.pool, settings);
+  const metadata = manifest();
+  metadata.image.checksum = createHash("sha256").update(image).digest("hex");
+  metadata.image.length = image.length;
+  const body = multipart(metadata, image);
+  try {
+    const response = await app.inject({
+      method: "PUT",
+      url: `/api/v1/spots/${randomUUID()}`,
+      ...body,
+      headers: { ...body.headers, "x-rewilding-installation": f.id },
+    });
+    assert.equal(response.statusCode, 413, response.body);
+    assert.equal(
+      response.json().error,
+      "Photograph exceeds the upload size limit",
+    );
+    assert.equal(
+      (
+        await f.pool.query(
+          "SELECT 1 FROM observations WHERE observation_id=$1",
+          [metadata.observationId],
+        )
+      ).rowCount,
+      0,
+    );
+  } finally {
+    await app.close();
+    await f.close();
+  }
+});
+
 test("display image is smaller and original endpoint keeps uploaded bytes", async () => {
   const f = await fixture();
   const settings = readConfig({

@@ -40,6 +40,25 @@ void main() {
     expect(await originalFile.readAsBytes(), original);
   });
 
+  test('keeps the phone original when the compressed upload exceeds the project limit', () async {
+    final original = img.encodeJpg(img.Image(width: 800, height: 600));
+    final originalFile = await File('${root.path}/$id.original')
+        .writeAsBytes(original, flush: true);
+    final facts = await files.inspect(originalFile.path);
+
+    await expectLater(
+      files.prepareUploadImage(
+        id,
+        facts,
+        const UploadImagePolicy(maxEdge: 400, quality: 70, maxBytes: 1),
+      ),
+      throwsA(isA<CaptureFailure>()),
+    );
+
+    expect(await originalFile.readAsBytes(), original);
+    expect(await File('${root.path}/$id.upload.jpg').exists(), isFalse);
+  });
+
   test('reuses exact bytes on repeat even when policy changes', () async {
     final source = img.encodeJpg(img.Image(width: 800, height: 600));
     final originalFile = await File('${root.path}/$id.original')

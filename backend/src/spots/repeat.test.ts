@@ -60,6 +60,22 @@ test("visitor repeat waits one hour while administrator may publish now", async 
   const body = multipart(next);
   const url = `/api/v1/spots/${spotId}/observations/${next.observationId}`;
   try {
+    const availabilityUrl = `/api/v1/spots/${spotId}/capture-availability`;
+    const availability = await app.inject({
+      url: availabilityUrl,
+      headers: { "x-rewilding-installation": f.id },
+    });
+    assert.equal(availability.statusCode, 200, availability.body);
+    assert.ok(availability.json().retryAfterSeconds > 0);
+    assert.equal(availability.headers["cache-control"], "no-store");
+    const adminAvailability = await app.inject({
+      url: availabilityUrl,
+      headers: {
+        "x-rewilding-installation": f.id,
+        authorization: `Bearer ${"a".repeat(64)}`,
+      },
+    });
+    assert.deepEqual(adminAvailability.json(), { retryAfterSeconds: 0 });
     const visitor = await app.inject({
       method: "PUT",
       url,
@@ -167,6 +183,11 @@ test("a visitor may publish after the interval and retry the same receipt", asyn
     headers: { ...body.headers, "x-rewilding-installation": f.id },
   };
   try {
+    const available = await app.inject({
+      url: `/api/v1/spots/${spotId}/capture-availability`,
+      headers: { "x-rewilding-installation": f.id },
+    });
+    assert.deepEqual(available.json(), { retryAfterSeconds: 0 });
     const first = await app.inject(request);
     assert.equal(first.statusCode, 200, first.body);
     const retry = await app.inject(request);

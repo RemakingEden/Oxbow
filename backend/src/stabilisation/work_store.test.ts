@@ -182,14 +182,21 @@ test("reconciliation releases an unpublished repeat after its deadline even if n
       "UPDATE observations SET publication_deadline = $2 WHERE observation_id = $1",
       [repeat.observationId, new Date("2026-01-01T00:00:00Z")],
     );
-    await new WorkStore(installation.pool, config.stabilisation).reconcile(
-      new Date("2026-01-01T00:01:00Z"),
-    );
-    const work = await installation.pool.query<{ status: string }>(
-      "SELECT status FROM stabilisation_work WHERE observation_id = $1",
+    const workStore = new WorkStore(installation.pool, config.stabilisation);
+    await workStore.reconcile(new Date("2026-01-01T00:01:00Z"));
+    await workStore.reconcile(new Date("2026-01-01T00:02:00Z"));
+    const work = await installation.pool.query<{
+      generation: number;
+      status: string;
+      required_for_publication: boolean;
+    }>(
+      "SELECT generation, status, required_for_publication FROM stabilisation_work WHERE observation_id = $1 ORDER BY generation",
       [repeat.observationId],
     );
-    assert.equal(work.rows[0].status, "failed");
+    assert.deepEqual(work.rows, [
+      { generation: 1, status: "failed", required_for_publication: true },
+      { generation: 2, status: "pending", required_for_publication: false },
+    ]);
     assert.equal((await storage.history(spotId)).observations.length, 2);
   } finally {
     await installation.close();

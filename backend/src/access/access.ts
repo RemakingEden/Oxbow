@@ -8,6 +8,7 @@ import type {
 import type { Pool } from "pg";
 import type { Config } from "../config.js";
 import { installationId } from "../projects/installation.js";
+import { isAdministratorSecret } from "./administrator_secret_format.js";
 
 export interface Access {
   installationId: string;
@@ -45,12 +46,22 @@ export async function resolveAccess(
   const authorization = request.headers.authorization;
   let isAdministrator = false;
   if (authorization !== undefined) {
-    const match = /^Bearer ([a-f0-9]{64})$/i.exec(authorization);
-    const candidate = match?.[1];
+    const legacy = /^Bearer (.+)$/i.exec(authorization)?.[1];
+    const encoded = /^Oxbow ([A-Za-z0-9_-]+={0,2})$/i.exec(authorization)?.[1];
+    const decoded =
+      encoded && Buffer.from(encoded, "base64url").toString("utf8");
+    const candidate =
+      encoded &&
+      decoded &&
+      Buffer.from(decoded, "utf8").toString("base64url") ===
+        encoded.replace(/=+$/, "")
+        ? decoded
+        : legacy;
     const digest = (value: string) =>
       createHash("sha256").update(value).digest();
     if (
       !candidate ||
+      !isAdministratorSecret(candidate) ||
       !timingSafeEqual(digest(candidate), digest(config.adminSecret))
     ) {
       reply

@@ -62,12 +62,36 @@ and bytes.
 ## Recovery and validation
 
 Terraform blocks routine deletion of the photo bucket, Aurora cluster and
-instance, and ECR repository. Before deliberately removing a test stack,
-record its installation ID, take an Aurora snapshot, and copy every S3 photo
-version. Removing `prevent_destroy` takes a reviewed code change;
-`force_destroy` stays false. Allow for ACM validation and DNS propagation,
+instance, and ECR repository. Allow for ACM validation and DNS propagation,
 then check HTTPS before sharing the project address.
 
 `terraform validate` checks syntax and provider schema. It cannot prove
 regional Aurora availability, billing, DNS, or live upload and restart
-behavior. Test those on a disposable deployment.
+behavior. Check those on the deployed project.
+
+## Tear down a project
+
+Stopping Fargate tasks does not remove the load balancer, database, versioned
+photos, ECR images, secret, network, certificate, logs, budget, or Terraform
+state. To remove a project deliberately:
+
+1. Keep its private `.env` and record its installation ID, Terraform state key
+   (`projects/<slug>/terraform.tfstate` by default), photo bucket, ECR
+   repository, and database identifiers. Take a final Aurora
+   snapshot and copy every photo version you need to keep. Verify those backups.
+2. Copy this stack's Terraform files and lock file to a temporary directory.
+   In that copy, set each `prevent_destroy` to `false`, enable S3
+   `force_destroy` and ECR `force_delete`, and disable Aurora deletion
+   protection. Configure the temporary directory with the **same** S3 state
+   key and project variables. Review `terraform plan -destroy`; every resource
+   must belong to this project. Leave the protected repository files unchanged.
+3. Remove all photo bucket object versions and delete markers and all ECR
+   images before `terraform destroy`. Terraform can use the old deletion
+   settings stored in state despite changes to the temporary files. If
+   destruction stops on a nonempty bucket or repository, clear it and repeat.
+   Check that `terraform state list` is empty.
+4. Remove any unneeded manual Aurora snapshots and old ECS task definitions
+   belonging to this project. Verify that its database, ECS services and
+   cluster, load balancer, network, S3 bucket, ECR repository, and other named resources are
+   gone. Only then remove all versions of its state key and `.tflock` key from
+   the shared state bucket. Keep every other project's resources and state.

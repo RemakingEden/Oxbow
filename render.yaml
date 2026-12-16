@@ -1,0 +1,57 @@
+# Small Oxbow project with experimental SIFT alignment on the API service.
+services:
+  - type: web
+    name: oxbow-project
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Render.Dockerfile
+    plan: 0.5c-512mb
+    region: frankfurt
+    autoDeployTrigger: "off"
+    healthCheckPath: /health/ready
+    disk:
+      name: photos
+      mountPath: /app/data/photos
+      sizeGB: 5
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: oxbow-database
+          property: connectionString
+      - key: PORT
+        value: 3000
+      - key: PHOTO_DIRECTORY
+        value: /app/data/photos
+      - key: PROJECT_DAILY_UPLOAD_COUNT
+        value: "24"
+      - key: PROJECT_DAILY_UPLOAD_BYTES
+        value: "125829120"
+      - key: SPOT_DAILY_UPLOAD_COUNT
+        value: "12"
+      - key: SPOT_DAILY_UPLOAD_BYTES
+        value: "62914560"
+      - key: ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD
+        sync: false
+      - key: PROJECT_NAME
+        sync: false
+      - key: UPLOAD_IMAGE_COMPRESSION
+        value: "true"
+      - key: UPLOAD_IMAGE_MAX_EDGE
+        value: "1000"
+      - key: UPLOAD_IMAGE_MAX_BYTES
+        value: "5242880"
+      - key: STABILISATION_MAX_DECODED_PIXELS
+        value: "1000000"
+      - key: STABILISATION_ENABLED
+        value: "true"
+      - key: STABILISATION_METHODS
+        value: sift_similarity
+      - key: STABILISATION_DEFAULT
+        value: sift_similarity
+databases:
+  - name: oxbow-database
+    plan: 0.1c-256mb
+    diskSizeGB: 1
+    postgresMajorVersion: "16"
+    region: frankfurt
+    ipAllowList: []

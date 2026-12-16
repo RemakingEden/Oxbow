@@ -63,18 +63,28 @@ test("discovery returns project configuration and persistent identity without se
 });
 
 test("discovery advertises bounded per-project upload JPEG policy", async () => {
+  assert.equal(
+    readConfig({
+      DATABASE_URL: "postgres://localhost/test",
+      ADMIN_SECRET: "c".repeat(64),
+      UPLOAD_IMAGE_COMPRESSION: "true",
+    }).uploadImageMaxBytes,
+    8 * 1024 * 1024,
+  );
   const enabled = readConfig({
     DATABASE_URL: "postgres://not-disclosed",
     ADMIN_SECRET: "c".repeat(64),
     UPLOAD_IMAGE_COMPRESSION: "true",
     UPLOAD_IMAGE_MAX_EDGE: "2560",
     UPLOAD_IMAGE_QUALITY: "85",
+    UPLOAD_IMAGE_MAX_BYTES: "5242880",
   });
   const app = await createApp(pool, enabled);
   try {
     assert.deepEqual((await app.inject("/api/v1/project")).json().uploadImage, {
       maxEdge: 2560,
       quality: 85,
+      maxBytes: 5242880,
     });
   } finally {
     await app.close();
@@ -83,6 +93,7 @@ test("discovery advertises bounded per-project upload JPEG policy", async () => 
     { UPLOAD_IMAGE_COMPRESSION: "yes" },
     { UPLOAD_IMAGE_COMPRESSION: "true", UPLOAD_IMAGE_MAX_EDGE: "0" },
     { UPLOAD_IMAGE_COMPRESSION: "true", UPLOAD_IMAGE_QUALITY: "101" },
+    { UPLOAD_IMAGE_COMPRESSION: "true", UPLOAD_IMAGE_MAX_BYTES: "0" },
   ]) {
     assert.throws(() =>
       readConfig({
