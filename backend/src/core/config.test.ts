@@ -30,6 +30,44 @@ const required = {
   ADMIN_SECRET: "a".repeat(64),
 };
 
+test("Render-generated 256-bit administrator secrets are accepted", () => {
+  const secret = Buffer.alloc(32, 7).toString("base64");
+  assert.equal(
+    readConfig({ ...required, ADMIN_SECRET: secret }).adminSecret,
+    secret,
+  );
+  assert.equal(
+    readConfig({ ...required, ADMIN_SECRET: secret.slice(0, -1) }).adminSecret,
+    secret.slice(0, -1),
+  );
+});
+
+test("administrator password accepts eight or more user-chosen characters", () => {
+  for (const value of ["12345678", "Words with SPACES!", "café 🔑🚪🌳"]) {
+    assert.equal(
+      readConfig({ ...required, ADMIN_SECRET: value }).adminSecret,
+      value,
+    );
+  }
+  assert.throws(() => readConfig({ ...required, ADMIN_SECRET: "1234567" }));
+});
+
+test("Render's password prompt configures administrator access", () => {
+  const password = "Words with SPACES!";
+  const render = {
+    DATABASE_URL: required.DATABASE_URL,
+    ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD: password,
+  };
+  assert.equal(readConfig(render).adminSecret, password);
+  assert.equal(readConfig({ ...required, ...render }).adminSecret, password);
+  assert.throws(() =>
+    readConfig({
+      ...render,
+      ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD: "short",
+    }),
+  );
+});
+
 test("local projects keep filesystem photos by default", () => {
   const config = readConfig({
     ...required,

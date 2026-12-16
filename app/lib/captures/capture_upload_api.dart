@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_contract_limits.dart';
+import '../access/administrator_secret_format.dart';
 import '../access/administrator_secrets.dart';
 import '../projects/project_api.dart';
 import 'capture_files.dart';
@@ -213,7 +214,7 @@ class CaptureUploadApi {
     }
     attempt.check();
     if (!intent.isRepeat && !project.allowVisitorSpotCreation) {
-      if (secret == null || !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(secret)) {
+      if (secret == null || !isAdministratorSecret(secret)) {
         throw const CaptureUploadFailure(UploadFailureKind.credentials);
       }
     }
@@ -230,7 +231,9 @@ class CaptureUploadApi {
       confirm.headers['Accept'] = 'application/json';
       confirm.headers['Content-Type'] = 'application/json';
       confirm.headers['X-Rewilding-Installation'] = intent.projectId;
-      if (secret != null) confirm.headers['Authorization'] = 'Bearer $secret';
+      if (secret != null) {
+        confirm.headers['Authorization'] = administratorAuthorization(secret);
+      }
       confirm.body = jsonEncode({
         'spotId': intent.spotId,
         'metadata': jsonDecode(job.metadataJson),
@@ -254,7 +257,9 @@ class CaptureUploadApi {
       )..followRedirects = false;
       request.headers['Accept'] = 'application/json';
       request.headers['X-Rewilding-Installation'] = intent.projectId;
-      if (secret != null) request.headers['Authorization'] = 'Bearer $secret';
+      if (secret != null) {
+        request.headers['Authorization'] = administratorAuthorization(secret);
+      }
       request.fields['metadata'] = job.metadataJson;
       request.files.add(
         http.MultipartFile.fromBytes(

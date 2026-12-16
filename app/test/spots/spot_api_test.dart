@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:rewilding_app/access/administrator_secret_format.dart';
 import 'package:rewilding_app/spots/shared_spot.dart';
 import 'package:rewilding_app/spots/spot_api.dart';
 import 'package:rewilding_app/spots/published_observation.dart';
@@ -75,6 +76,38 @@ void main() {
   });
   tearDown(() => api.close());
   test(
+    'capture availability reads the wait and sends administrator access',
+    () async {
+      handler = (request) async {
+        calls.add(request);
+        if (request.url.path.endsWith('/project')) {
+          return http.Response(jsonEncode(discovery), 200);
+        }
+        expect(
+          request.url.path,
+          '/api/v1/spots/11111111-1111-4111-8111-111111111111/capture-availability',
+        );
+        expect(
+          request.headers['X-Rewilding-Installation'],
+          meadow.installationId,
+        );
+        expect(
+          request.headers['Authorization'],
+          administratorAuthorization('a' * 64),
+        );
+        return http.Response(jsonEncode({'retryAfterSeconds': 3510}), 200);
+      };
+      expect(
+        await api.captureAvailability(
+          meadow,
+          '11111111-1111-4111-8111-111111111111',
+          administratorSecret: 'a' * 64,
+        ),
+        3510,
+      );
+    },
+  );
+  test(
     'administrator photo deletion sends the scoped permanent-delete request',
     () async {
       handler = (request) async {
@@ -83,7 +116,10 @@ void main() {
           return http.Response(jsonEncode(discovery), 200);
         }
         expect(request.method, 'DELETE');
-        expect(request.headers['Authorization'], 'Bearer ${'a' * 64}');
+        expect(
+          request.headers['Authorization'],
+          administratorAuthorization('a' * 64),
+        );
         expect(
           request.headers['X-Rewilding-Installation'],
           meadow.installationId,
@@ -113,7 +149,10 @@ void main() {
       if (request.url.path.endsWith('/project')) {
         return http.Response(jsonEncode(discovery), 200);
       }
-      expect(request.headers['Authorization'], 'Bearer ${'a' * 64}');
+      expect(
+        request.headers['Authorization'],
+        administratorAuthorization('a' * 64),
+      );
       if (request.url.path.endsWith('/removed-spots')) {
         return http.Response(
           jsonEncode({

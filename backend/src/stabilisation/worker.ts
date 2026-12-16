@@ -20,6 +20,7 @@ import { FilesystemDerivedStorage } from "./derived_storage.js";
 import { processClaim, type ClaimProcessor } from "./process_claim.js";
 import { parseProcessorResult } from "./processor_result.js";
 import { S3DerivedStorage } from "./s3_derived_storage.js";
+import { workerErrorDetails } from "./worker_diagnostics.js";
 
 const executeFile = promisify(execFile);
 const processorScript = fileURLToPath(
@@ -55,6 +56,7 @@ const runProcessor =
   };
 
 async function main(): Promise<void> {
+  console.log(JSON.stringify({ event: "stabilisation_worker_starting" }));
   process.umask(0o007);
   const databaseUrl = readDatabaseUrl(process.env);
   const stabilisation = readStabilisation(process.env);
@@ -104,6 +106,7 @@ async function main(): Promise<void> {
         );
   if (photoStorage.kind === "filesystem")
     await removeAbandonedAttempts(photoStorage.directory, new Date());
+  console.log(JSON.stringify({ event: "stabilisation_worker_ready" }));
   let lastMetricsAt = 0;
   let stopping = false;
   let preferReview = true;
@@ -139,8 +142,13 @@ async function main(): Promise<void> {
         }
         if (!preferReview && reviewWorker && (await reviewWorker.processNext()))
           continue;
-      } catch {
-        console.error("Stabilisation worker polling failed");
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            event: "stabilisation_worker_polling_failed",
+            error: workerErrorDetails(error),
+          }),
+        );
       }
       await new Promise((done) => setTimeout(done, idlePollMilliseconds));
     }
@@ -149,4 +157,14 @@ async function main(): Promise<void> {
   }
 }
 
-await main();
+try {
+  await main();
+} catch (error) {
+  console.error(
+    JSON.stringify({
+      event: "stabilisation_worker_stopped",
+      error: workerErrorDetails(error),
+    }),
+  );
+  process.exitCode = 1;
+}

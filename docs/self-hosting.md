@@ -4,7 +4,7 @@ Each Oxbow project runs its own API, PostgreSQL database, and photo storage. You
 
 ## Start a project
 
-Follow the [repository quick start](../README.md#run-a-project-backend-locally).
+Follow the [repository quick start](../README.md#deploy-a-local-backend).
 It creates `config/.env`, `config/db/`, and `config/images/` in the checkout.
 `config/.env` holds the project name, port, and secrets. `OXBOW_CONFIG_DIR`
 points Compose to that folder and defaults to `./config`. The `config/` folder is
@@ -17,8 +17,8 @@ to start the worker.
 ## Run more than one project on the same host
 
 Give each project a separate `config` folder, a permanent
-`COMPOSE_PROJECT_NAME`, a distinct `API_PORT`, and two independently generated
-secrets. For example, from the repository root:
+`COMPOSE_PROJECT_NAME`, a distinct `API_PORT`, and separate database and
+administrator credentials. For example, from the repository root:
 
 ```sh
 for project in meadow woodland; do
@@ -32,8 +32,10 @@ Edit `projects/meadow/config/.env` to set `COMPOSE_PROJECT_NAME=meadow`,
 `OXBOW_CONFIG_DIR=./projects/meadow/config`. In
 `projects/woodland/config/.env`, use `woodland`, `3002`, `Woodland`, and
 `OXBOW_CONFIG_DIR=./projects/woodland/config`.
-Run `openssl rand -hex 32` twice **for each file** and put distinct results in
-its `POSTGRES_PASSWORD` and `ADMIN_SECRET`. Then start and check both:
+Run `openssl rand -hex 32` once **for each file** and put the result in its
+`POSTGRES_PASSWORD`. Choose a different strong administrator password or
+passphrase of at least eight characters for each `ADMIN_SECRET`. Then start and
+check both:
 
 ```sh
 docker compose --env-file projects/meadow/config/.env up --build -d api database
@@ -44,10 +46,9 @@ curl http://127.0.0.1:3002/api/v1/project
 
 Use the matching `--env-file` on later Compose commands. Set
 `OXBOW_CONFIG_DIR` to an absolute path if the folder lives outside this
-checkout. Keep each project's Compose name and path when upgrading. On Linux,
-give each new `images/` folder to UID and group `1000:1000` before starting
-its API. For
-backups, set `COMPOSE_PROJECT_NAME` and `PROJECT_ENV_FILE` to the matching
+checkout. Keep each project's Compose name and path when upgrading. If the
+API cannot write an `images/` folder, follow the [Linux permissions](#linux-photo-directory-permissions)
+guidance below. For backups, set `COMPOSE_PROJECT_NAME` and `PROJECT_ENV_FILE` to the matching
 project as in the [backup guide](operations/backup-restore.md). If you add
 HTTPS, give each project its own hostname and proxy it to its own API port.
 
@@ -74,12 +75,25 @@ both the database and image mounts.
 The folder remains on the host after
 `docker compose --env-file config/.env down`. Starting the same project again
 uses its existing database and photos. PostgreSQL sets ownership
-of a new `db/` directory on first start. On Linux, give a new `images/`
-directory to the API's UID and group before starting:
+of a new `db/` directory on first start.
+
+### Linux photo directory permissions
+
+The API runs as the non-root `node` user (UID and GID 1000 inside the
+container). It needs write access to the bind-mounted `config/images`
+directory. On many hosts it is already writable, so no ownership change is
+needed. If uploads fail with a permission error on standard Docker Engine
+without user namespace remapping, make that directory writable by UID 1000:
 
 ```sh
 sudo chown 1000:1000 config/images
 ```
+
+This changes ownership to UID 1000; it does not give the container root access.
+With rootless Docker or user namespace remapping, container UID 1000 maps to a
+different host UID. Use the correct mapped host UID or an appropriate ACL
+instead of the command above. [Docker's UID mapping guide](https://docs.docker.com/engine/security/rootless/uid-gid-mapping/)
+explains the mapping.
 
 To copy a `config/` folder as a complete backup, stop its containers first so
 PostgreSQL and photo writes are consistent. For a running project, use the
@@ -102,9 +116,27 @@ folder](operations/backup-restore.md#restore-into-a-fresh-project). The new
 Compose file requires `OXBOW_CONFIG_DIR` and will refuse to start without it;
 the old volumes remain intact until you deliberately remove them.
 
-## Add HTTPS and join the app
+## Connect a phone on your local network
 
-If trusted users need access through a domain, point it at the server and put HTTPS in front of the API. For Caddy running on the same host, a minimal site is:
+The local Compose setup listens on the server's network interfaces by default.
+On a phone connected to the same trusted network, open **Projects → Join
+project**, enter `http://<server-lan-ip>:3000`, and turn on **Allow insecure
+HTTP**. Check `http://<server-lan-ip>:3000/api/v1/project` in a browser if you
+need to confirm the address. Use the Docker host's LAN address; `127.0.0.1`
+on a phone points to the phone itself. An Android emulator on the server uses
+`http://10.0.2.2:3000`. The switch is off for each new join; saved HTTP
+projects continue to work afterward.
+
+Restrict port 3000 to trusted devices with the host firewall. HTTP does not
+encrypt photos or administrator credentials in transit. **Do not expose a local
+HTTP backend directly to the wider internet.** For access away from home, use
+Tailscale or another trusted VPN, or add HTTPS.
+
+## Add HTTPS for remote access
+
+If trusted users need access through a domain, point it at the server and put
+HTTPS in front of the API. For Caddy running on the same host, a minimal site
+is:
 
 ```caddyfile
 project.example.org {
@@ -112,13 +144,10 @@ project.example.org {
 }
 ```
 
-Join `https://project.example.org` in Oxbow using **Projects → Join project**. To create spots while `ALLOW_VISITOR_SPOT_CREATION=false`, open that project's **Administrator access** screen and enter the `ADMIN_SECRET` from `config/.env`.
-
-### Keep a local project private
-
-For local testing, the app can join an HTTP project if you explicitly turn on **Allow insecure HTTP** on the Join project screen. An Android emulator reaches a backend on the host computer at `http://10.0.2.2:3000`. The example binds the API to `127.0.0.1` by default. For a phone on your local network, set `API_BIND_ADDRESS=0.0.0.0` in `config/.env`, run `docker compose --env-file config/.env up -d api database` again, and join `http://<server-lan-ip>:3000`. Restrict port 3000 to your trusted network with the host firewall. The switch starts off each time you join a project; saved HTTP projects continue to work afterward.
-
-HTTP does not encrypt photos or administrator credentials in transit. **Do not expose a local HTTP backend directly to the wider internet.** For access away from home, use Tailscale or another trusted VPN so the backend remains on a private network. Use HTTPS for a public project. Only expose a backend publicly if you understand how to secure and operate it.
+Join `https://project.example.org` in Oxbow using **Projects → Join project**.
+To create spots while `ALLOW_VISITOR_SPOT_CREATION=false`, open that project's
+**Administrator access** screen and enter the `ADMIN_SECRET` from
+`config/.env`.
 
 Keep the host `config/` folder, including its `.env` file.
 Follow the [backup and restore guide](operations/backup-restore.md) for durable

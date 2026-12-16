@@ -21,6 +21,8 @@ class DeployAwsMicroProjectTests(unittest.TestCase):
         self.assertEqual(runtime["ACTIVE_DB_NAME"], "arta")
         self.assertEqual(runtime["SPOT_MIN_PUBLICATION_INTERVAL_SECONDS"], "3600")
         self.assertEqual(runtime["SPOT_REMOVAL_DAYS"], "30")
+        self.assertEqual(runtime["UPLOAD_IMAGE_COMPRESSION"], "true")
+        self.assertEqual(runtime["UPLOAD_IMAGE_MAX_BYTES"], "8388608")
         self.assertEqual(runtime["STABILISATION_ONLY_DEFAULT"], "false")
         self.assertNotIn("ADMIN_SECRET", runtime)
         self.assertNotIn("admin_secret", runtime)

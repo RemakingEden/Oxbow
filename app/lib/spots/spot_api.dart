@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_contract_limits.dart';
+import '../access/administrator_secret_format.dart';
 import '../projects/project.dart';
 import '../projects/project_api.dart';
 import 'shared_spot.dart';
@@ -62,6 +63,30 @@ class SpotApi {
         return SpotDescription.fromJson(json, project, spotId);
       });
 
+  Future<int> captureAvailability(
+    Project project,
+    String spotId, {
+    String? administratorSecret,
+  }) => _read(project, (attempt) async {
+    final response = await _get(
+      attempt,
+      project,
+      '/api/v1/spots/$spotId/capture-availability',
+      administratorSecret: administratorSecret,
+    );
+    final bytes = await _bytes(attempt, response, 8192);
+    try {
+      final json = jsonDecode(utf8.decode(bytes));
+      final seconds = json['retryAfterSeconds'];
+      if (seconds is! int || seconds < 0 || seconds > 604800) {
+        throw const FormatException();
+      }
+      return seconds;
+    } catch (_) {
+      throw const SpotReadFailure(SpotFailureKind.malformed);
+    }
+  });
+
   Future<SpotDescription> updateDescription(
     Project project,
     String spotId,
@@ -77,7 +102,7 @@ class SpotApi {
     )..followRedirects = false;
     request.headers['Content-Type'] = 'application/json';
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    request.headers['Authorization'] = 'Bearer $secret';
+    request.headers['Authorization'] = administratorAuthorization(secret);
     request.body = jsonEncode({
       'descriptionMarkdown': markdown,
       'expectedRevision': current.revision,
@@ -157,6 +182,7 @@ class SpotApi {
     Project project,
     String suffix, {
     bool feed = false,
+    String? administratorSecret,
   }) async {
     attempt.check();
     final request = http.AbortableRequest(
@@ -165,9 +191,10 @@ class SpotApi {
       abortTrigger: attempt.cancelled.future,
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    final secret = _administratorSecrets[spotScope(project)];
+    final secret =
+        administratorSecret ?? _administratorSecrets[spotScope(project)];
     if (secret != null && !suffix.startsWith('/api/v1/spots?')) {
-      request.headers['Authorization'] = 'Bearer $secret';
+      request.headers['Authorization'] = administratorAuthorization(secret);
     }
     final response = await attempt.client.send(request);
     attempt.check();
@@ -362,7 +389,7 @@ class SpotApi {
       abortTrigger: attempt.cancelled.future,
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    request.headers['Authorization'] = 'Bearer $secret';
+    request.headers['Authorization'] = administratorAuthorization(secret);
     final response = await attempt.client.send(request);
     attempt.check();
     if (response.statusCode == 401 || response.statusCode == 403) {
@@ -391,7 +418,7 @@ class SpotApi {
       abortTrigger: attempt.cancelled.future,
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    request.headers['Authorization'] = 'Bearer $secret';
+    request.headers['Authorization'] = administratorAuthorization(secret);
     final response = await attempt.client.send(request);
     attempt.check();
     if (response.statusCode == 401 || response.statusCode == 403) {

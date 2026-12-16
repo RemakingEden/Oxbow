@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../access/administrator_secret_format.dart';
 import '../access/administrator_secrets.dart';
 import '../projects/project.dart';
 
@@ -68,7 +69,7 @@ class SpotCreationAccess extends ChangeNotifier {
         try {
           final secret = await _secrets.read(project);
           if (_disposed || revision != _revision) return;
-          if (secret != null && RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(secret)) {
+          if (secret != null && isAdministratorSecret(secret)) {
             _administrators.add(_scope(project));
           }
         } catch (_) {

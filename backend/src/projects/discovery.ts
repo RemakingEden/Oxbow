@@ -67,6 +67,7 @@ export function registerDiscovery(
                 properties: {
                   maxEdge: { type: "integer", minimum: 320, maximum: 4096 },
                   quality: { type: "integer", minimum: 40, maximum: 95 },
+                  maxBytes: { type: "integer", minimum: 1, maximum: 26214400 },
                 },
               },
             },
@@ -92,7 +93,15 @@ export function registerDiscovery(
                 defaultMethod: "original",
                 showOnlyReadyDefault: false,
               },
-          uploadImage: config.uploadImage,
+          uploadImage:
+            config.uploadImage === null
+              ? null
+              : {
+                  ...config.uploadImage,
+                  ...(config.uploadImageMaxBytes === null
+                    ? {}
+                    : { maxBytes: config.uploadImageMaxBytes }),
+                },
         };
       } catch {
         return reply.code(503).send(unavailable);

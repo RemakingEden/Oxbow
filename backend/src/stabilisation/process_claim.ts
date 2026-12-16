@@ -8,6 +8,7 @@ import type { ProcessorResult } from "./processor_result.js";
 import type { DerivedStorage } from "./derived_storage.js";
 import { verifyGeneratedPng } from "./derived_files.js";
 import { ClaimStore, derivedRelativePath, type Claim } from "./claim_store.js";
+import { workerErrorDetails } from "./worker_diagnostics.js";
 
 export type ClaimProcessor = (
   referencePath: string,
@@ -64,6 +65,14 @@ export async function processClaim(
     );
     if (result.status === "rejected") {
       await claims.finish(claim, { kind: "rejected", code: result.code });
+      console.log(
+        JSON.stringify({
+          event: "stabilisation_work_finished",
+          method: claim.method,
+          status: "rejected",
+          code: result.code,
+        }),
+      );
       return;
     }
     const verified = await verifyGeneratedPng(outputPath);
@@ -81,8 +90,21 @@ export async function processClaim(
       diagnostics: result.diagnostics,
     });
     if (!accepted) await derived.remove(relativePath);
-  } catch {
-    console.error(`Stabilisation attempt failed for work ${claim.workId}`);
+    console.log(
+      JSON.stringify({
+        event: "stabilisation_work_finished",
+        method: claim.method,
+        status: accepted ? "succeeded" : "claim_expired",
+      }),
+    );
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        event: "stabilisation_work_attempt_failed",
+        method: claim.method,
+        error: workerErrorDetails(error),
+      }),
+    );
     try {
       await claims.finish(claim, {
         kind: "transient",

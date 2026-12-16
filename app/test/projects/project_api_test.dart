@@ -83,20 +83,23 @@ void main() {
     () async {
       final details = {
         ...discovery(),
-        'uploadImage': {'maxEdge': 2560, 'quality': 85},
+        'uploadImage': {'maxEdge': 1000, 'quality': 85, 'maxBytes': 5242880},
       };
       final api = ProjectApi(
         MockClient((_) async => http.Response(jsonEncode(details), 200)),
         allowLocalHttp: false,
       );
       final project = await api.discover('https://example.org');
-      expect(project.uploadImage?.maxEdge, 2560);
+      expect(project.uploadImage?.maxEdge, 1000);
       expect(project.uploadImage?.quality, 85);
+      expect(project.uploadImage?.maxBytes, 5242880);
       expect(project.toJson()['uploadImage'], details['uploadImage']);
       for (final invalid in [
         {'maxEdge': 0, 'quality': 85},
         {'maxEdge': 2560, 'quality': 101},
         {'maxEdge': '2560', 'quality': 85},
+        {'maxEdge': 1000, 'quality': 85, 'maxBytes': 0},
+        {'maxEdge': 1000, 'quality': 85, 'maxBytes': '5242880'},
       ]) {
         final bad = ProjectApi(
           MockClient(

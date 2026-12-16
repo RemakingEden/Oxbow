@@ -4,9 +4,10 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../api_contract_limits.dart';
 import '../projects/project.dart';
 import '../projects/project_api.dart';
-import '../api_contract_limits.dart';
+import 'administrator_secret_format.dart';
 import 'project_access.dart';
 
 enum AccessFailureKind { credentials, identity, unavailable, malformed }
@@ -31,7 +32,7 @@ class ProjectAccessApi {
   final http.Client _client;
 
   Future<ProjectAccess> check(Project project, {String? secret}) async {
-    if (secret != null && !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(secret)) {
+    if (secret != null && !isAdministratorSecret(secret)) {
       throw const AccessFailure(AccessFailureKind.credentials);
     }
     try {
@@ -68,7 +69,9 @@ class ProjectAccessApi {
     )..followRedirects = false;
     request.headers['Accept'] = 'application/json';
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    if (secret != null) request.headers['Authorization'] = 'Bearer $secret';
+    if (secret != null) {
+      request.headers['Authorization'] = administratorAuthorization(secret);
+    }
     final response = await _client.send(request);
     if (response.statusCode == 401) {
       throw const AccessFailure(AccessFailureKind.credentials);
