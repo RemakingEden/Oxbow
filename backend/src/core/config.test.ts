@@ -62,6 +62,22 @@ test("four or more passphrase words are accepted without an upper word limit", (
   }
 });
 
+test("Render's descriptive passphrase prompt configures administrator access", () => {
+  const passphrase = "planet meadow copper velvet";
+  const render = {
+    DATABASE_URL: required.DATABASE_URL,
+    ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES: passphrase,
+  };
+  assert.equal(readConfig(render).adminSecret, passphrase);
+  assert.throws(() =>
+    readConfig({
+      ...render,
+      ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES:
+        "planet meadow copper",
+    }),
+  );
+});
+
 test("local projects keep filesystem photos by default", () => {
   const config = readConfig({
     ...required,

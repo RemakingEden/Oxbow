@@ -30,11 +30,12 @@ experimental for alignment. If memory runs out, Render may restart the service.
 [![Deploy Oxbow project with photo alignment to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RemakingEden/oxbow/tree/feat/render-one-click-deploy)
 
 Sign in to Render, check that the branch is `feat/render-one-click-deploy` and
-**Blueprint Path** is `render.yaml`, then enter your project name and `ADMIN_SECRET`,
+**Blueprint Path** is `render.yaml`, then enter your project name and the
+administrator passphrase requested on the form,
 review the paid services, and select **Deploy Blueprint**. When the deploy
 finishes, copy the API service's HTTPS
 `onrender.com` address. In Oxbow, open **Projects → Join project** and enter
-that address. For `ADMIN_SECRET`, use a password manager to generate at least four
+that address. For the passphrase, use a password manager to generate at least four
 random lowercase words separated by single spaces. Type the same passphrase
 into the app's **Administrator access** screen. Keep it private; anyone with it
 can administer this project. Render asks for it during the initial deployment.

@@ -33,7 +33,8 @@ is $25/month for the service, making the estimated total $32.55/month.
 2. Give the Blueprint a name and enter your project's public name for
    `PROJECT_NAME`. Use a password manager to generate at least four random
    lowercase words, separated by single spaces, and enter them for
-   `ADMIN_SECRET`. Review the services and their cost, then select **Deploy
+   `ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES`. Review the
+   services and their cost, then select **Deploy
    Blueprint**. Wait for the API service to show a successful deployment.
 3. Open the API service's `https://…onrender.com` URL and add
    `/api/v1/project` to check its public project name. Copy only the base URL
@@ -46,7 +47,7 @@ Render prompts for the passphrase during the first Blueprint deployment; it
 does not suggest one. Generate the words randomly in a password manager rather
 than choosing a memorable phrase yourself. The backend checks the passphrase
 format when it starts. An invalid value prevents startup, so correct
-`ADMIN_SECRET` in the service's **Environment** page if deployment fails. Use
+the passphrase in the service's **Environment** page if deployment fails. Use
 an Oxbow app version that supports passphrases before trying to unlock a Render
 project. Existing saved hexadecimal and base64 credentials still work.
 
