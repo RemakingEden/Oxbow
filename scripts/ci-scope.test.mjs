@@ -12,7 +12,6 @@ test('web changes run only web checks', () => {
   assert.deepEqual(scopesForFiles([
     'web/app.mjs',
     '.github/workflows/pages.yaml',
-    'scripts/publish-web-preview',
   ]), {
     web: true, backend: false, stabilisation: false, android: false,
   });

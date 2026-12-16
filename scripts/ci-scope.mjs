@@ -8,7 +8,7 @@ export function scopesForFiles(files) {
   };
   for (const file of files) {
     if (file.endsWith('.md')) continue;
-    if (file === '.github/workflows/pages.yaml' || file === 'scripts/publish-web-preview') {
+    if (file === '.github/workflows/pages.yaml') {
       scopes.web = true;
     } else if (file === '.github/workflows/android-release.yaml') {
       scopes.android = true;
