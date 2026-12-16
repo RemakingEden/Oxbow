@@ -77,6 +77,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for developer setup, tests, and the featu
 
 ## Licence
 
+Read the [Oxbow privacy policy](PRIVACY.md) for how the Android app handles
+photos, location, project connections, and access credentials.
+
 Oxbow's app, backend, and web viewer source code are licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). Distributors must provide the corresponding source to recipients; operators who let users access a modified backend over a network must offer those users its corresponding source. Third-party assets keep their own terms; see the [asset credits](docs/assets/README.md).
 
 Copyright © 2026 RemakingEden and contributors.

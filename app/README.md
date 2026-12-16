@@ -23,6 +23,8 @@ flutter build apk --debug
 ```
 
 The debug APK is at `app/build/app/outputs/flutter-apk/app-debug.apk` relative to the repository root. See the [Android release guide](../docs/android-releases.md) for signing and publication.
+For a Google Play submission, use the [submission guide](../docs/google-play-submission.md)
+to prepare the signed bundle, privacy disclosures, and reviewer access.
 
 For code changes, read the [app data-flow guide](docs/data-flow.md) to follow a
 photo from camera to local storage, upload, and the published slider. Find the

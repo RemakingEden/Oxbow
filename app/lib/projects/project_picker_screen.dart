@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../access/administrator_screen.dart';
 import '../captures/capture_library.dart';
@@ -26,12 +27,32 @@ class ProjectPickerScreen extends StatefulWidget {
 }
 
 class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
+  static final _privacyPolicyUrl = Uri.parse(
+    'https://github.com/RemakingEden/Oxbow/blob/main/PRIVACY.md',
+  );
   final _url = TextEditingController();
   bool _allowInsecureHttp = false;
   @override
   void dispose() {
     _url.dispose();
     super.dispose();
+  }
+
+  Future<void> _openPrivacyPolicy() async {
+    try {
+      if (await launchUrl(
+        _privacyPolicyUrl,
+        mode: LaunchMode.externalApplication,
+      )) {
+        return;
+      }
+    } catch (_) {
+      // The browser can be unavailable or fail to open the link.
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Could not open the privacy policy.')),
+    );
   }
 
   Future<void> _join() async {
@@ -261,6 +282,14 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                 children: [
                   const Text(
                     'Connected projects can be shown or hidden on the home map.',
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _openPrivacyPolicy,
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('Privacy policy'),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   TextField(
