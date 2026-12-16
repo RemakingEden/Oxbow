@@ -310,7 +310,10 @@ void main() {
           'a' * 64;
       await api.upload(record, files);
       expect(calls.first.headers.containsKey('authorization'), isFalse);
-      expect(calls.last.headers['authorization'], administratorAuthorization('a' * 64));
+      expect(
+        calls.last.headers['authorization'],
+        administratorAuthorization('a' * 64),
+      );
     },
   );
   test('changed installation never receives credentials or image', () async {

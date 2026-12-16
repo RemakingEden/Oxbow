@@ -84,7 +84,10 @@ void main() {
           return http.Response(jsonEncode(discovery), 200);
         }
         expect(request.method, 'DELETE');
-        expect(request.headers['Authorization'], administratorAuthorization('a' * 64));
+        expect(
+          request.headers['Authorization'],
+          administratorAuthorization('a' * 64),
+        );
         expect(
           request.headers['X-Rewilding-Installation'],
           meadow.installationId,
@@ -114,7 +117,10 @@ void main() {
       if (request.url.path.endsWith('/project')) {
         return http.Response(jsonEncode(discovery), 200);
       }
-      expect(request.headers['Authorization'], administratorAuthorization('a' * 64));
+      expect(
+        request.headers['Authorization'],
+        administratorAuthorization('a' * 64),
+      );
       if (request.url.path.endsWith('/removed-spots')) {
         return http.Response(
           jsonEncode({

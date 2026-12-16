@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:rewilding_app/access/administrator_secret_format.dart';
 
 void main() {
-  test('accepts passwords with at least eight characters and encodes them for HTTP', () {
+  test('accepts passwords of eight or more characters', () {
     expect(isAdministratorSecret('a' * 64), isTrue);
     expect(
       isAdministratorSecret('BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc='),
@@ -20,10 +20,14 @@ void main() {
       isTrue,
     );
     expect(isAdministratorSecret(''), isFalse);
-    expect(administratorAuthorization('Words with SPACES! café 🔑'),
-        'Oxbow V29yZHMgd2l0aCBTUEFDRVMhIGNhZsOpIPCflJE=');
+    expect(
+      administratorAuthorization('Words with SPACES! café 🔑'),
+      'Oxbow V29yZHMgd2l0aCBTUEFDRVMhIGNhZsOpIPCflJE=',
+    );
     expect(administratorAuthorization('a' * 64), 'Bearer ${'a' * 64}');
-    expect(administratorAuthorization('planet meadow copper velvet'),
-        'Bearer planet meadow copper velvet');
+    expect(
+      administratorAuthorization('planet meadow copper velvet'),
+      'Bearer planet meadow copper velvet',
+    );
   });
 }

@@ -54,7 +54,10 @@ void main() {
           request.url.toString(),
           'https://meadow.example.org/survey/api/v1/access',
         );
-        expect(request.headers['Authorization'], administratorAuthorization(secret));
+        expect(
+          request.headers['Authorization'],
+          administratorAuthorization(secret),
+        );
         expect(request.headers['X-Rewilding-Installation'], id);
         return http.Response(
           jsonEncode(access(admin: true, create: true)),
