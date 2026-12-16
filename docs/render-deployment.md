@@ -45,9 +45,11 @@ is $25/month for the service, making the estimated total $32.55/month.
    `PROJECT_NAME` controls the name shown in Oxbow. The Render service and its
    URL use the Blueprint's fixed `oxbow-project` service name; Render may add
    a suffix if that name is already taken.
-3. Open the API service's `https://…onrender.com` URL and add
-   `/api/v1/project` to check its public project name. Copy only the base URL
-   into Oxbow's **Projects → Join project** screen.
+3. In your Render Blueprint, select the web service (for example,
+   `oxbow-project`). Its `https://…onrender.com` URL is shown at the top of the
+   service page. Open that URL and add `/api/v1/project` to check the public
+   project name. Copy only the base URL into Oxbow's **Projects → Join
+   project** screen.
 4. To create spots when visitor spot creation is restricted, type the same
    password into Oxbow's **Administrator access** screen. Keep it private and
    save it in a password manager. It is the credential for this project alone.
