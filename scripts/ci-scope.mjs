@@ -8,15 +8,12 @@ export function scopesForFiles(files) {
   };
   for (const file of files) {
     if (file.endsWith('.md')) continue;
+    if (file.startsWith('scripts/ci-scope.')) continue;
     if (file === '.github/workflows/pages.yaml') {
       scopes.web = true;
     } else if (file === '.github/workflows/android-release.yaml') {
       scopes.android = true;
-    } else if (
-      file.startsWith('.github/workflows/') ||
-      file.startsWith('api/') ||
-      file.startsWith('scripts/ci-scope.')
-    ) {
+    } else if (file.startsWith('.github/workflows/') || file.startsWith('api/')) {
       all();
     } else if (file.startsWith('app/')) {
       scopes.android = true;

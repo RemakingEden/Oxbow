@@ -8,6 +8,12 @@ test('docs do not start build jobs', () => {
   });
 });
 
+test('change detector edits run only the required changes job', () => {
+  assert.deepEqual(scopesForFiles(['scripts/ci-scope.mjs']), {
+    web: false, backend: false, stabilisation: false, android: false,
+  });
+});
+
 test('web changes run only web checks', () => {
   assert.deepEqual(scopesForFiles([
     'web/app.mjs',
