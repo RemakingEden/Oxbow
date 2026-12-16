@@ -158,14 +158,16 @@ export class WorkStore {
            FROM observations AS observation
            JOIN spot_baselines AS baseline ON baseline.spot_id = observation.spot_id
            LEFT JOIN LATERAL (
-             SELECT generation, status FROM stabilisation_work
+             SELECT generation, status, failure_code FROM stabilisation_work
              WHERE observation_id = observation.observation_id
                AND method = $1 AND algorithm_version = $2
              ORDER BY generation DESC LIMIT 1
            ) AS latest ON true
            WHERE observation.kind = 'repeat' AND observation.state = 'complete'
              AND observation.publication_state = 'visible'
-             AND (latest.generation IS NULL OR latest.status = 'cancelled')
+             AND (latest.generation IS NULL OR latest.status = 'cancelled'
+               OR (latest.generation = 1 AND latest.status = 'failed'
+                 AND latest.failure_code = 'publication_deadline'))
            ORDER BY observation.received_at, observation.observation_id
            LIMIT $4 ON CONFLICT DO NOTHING`,
           [method, algorithmVersion, now, maxBackfillPerMethodPerPass],
