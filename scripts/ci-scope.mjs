@@ -9,7 +9,8 @@ export function scopesForFiles(files) {
   for (const file of files) {
     if (file.endsWith('.md')) continue;
     if (file.startsWith('scripts/ci-scope.')) continue;
-    if (file === '.github/workflows/pages.yaml') {
+    // Deleted paths still appear in the PR diff; the removed preview helper belongs to web.
+    if (file === '.github/workflows/pages.yaml' || file === 'scripts/publish-web-preview') {
       scopes.web = true;
     } else if (file === '.github/workflows/android-release.yaml') {
       scopes.android = true;
