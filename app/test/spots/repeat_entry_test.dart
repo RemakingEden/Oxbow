@@ -472,10 +472,12 @@ void main() {
     final takePhoto = find.byTooltip('Take another photo');
     await waitFor(tester, takePhoto);
     await tester.runAsync(() => tester.tap(takePhoto));
-    await waitFor(tester, find.text('Wait before taking another photo'));
-    expect(find.text('Wait before taking another photo'), findsOneWidget);
+    await waitFor(tester, find.text('A little time between photos'));
+    expect(find.text('A little time between photos'), findsOneWidget);
     expect(
-      find.text('This spot is ready for another photo in about 59 minutes.'),
+      find.text(
+        'This project spaces out photos at each spot to keep the timeline useful and avoid too many uploads at once. You can take another photo here in about 59 minutes.',
+      ),
       findsOneWidget,
     );
     expect(find.byType(CaptureScreen), findsNothing);

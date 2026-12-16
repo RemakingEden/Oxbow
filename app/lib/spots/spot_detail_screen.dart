@@ -320,9 +320,9 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Wait before taking another photo'),
+            title: const Text('A little time between photos'),
             content: Text(
-              'This spot is ready for another photo in about $wait.',
+              'This project spaces out photos at each spot to keep the timeline useful and avoid too many uploads at once. You can take another photo here in about $wait.',
             ),
             actions: [
               FilledButton(
