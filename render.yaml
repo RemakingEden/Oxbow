@@ -8,7 +8,6 @@ services:
     plan: 0.5c-512mb
     region: frankfurt
     autoDeployTrigger: "off"
-    maxShutdownDelaySeconds: 150
     healthCheckPath: /health/ready
     disk:
       name: photos
