@@ -31,7 +31,8 @@ people use the project at once. Review the services and cost before deploying.
 
 See the [Render deployment guide](docs/render-deployment.md) for setup,
 passwords, costs, backups, and updates. The [AWS deployment guide](backend/README.md#deploy-a-project-on-aws)
-covers another hosting option.
+covers more substantial hosting options, but takes more setup. A larger project
+may need a custom deployment sized for its workload.
 
 ### Deploy a local backend
 
@@ -47,10 +48,12 @@ settings, database, and photos live together in one `config/` folder.
    cp .env.example config/.env
    ```
 
-2. Run `openssl rand -hex 32` twice. In `config/.env`, use one result for
-   `POSTGRES_PASSWORD` and the other for `ADMIN_SECRET`. Set `PROJECT_NAME`
-   and a unique, permanent `COMPOSE_PROJECT_NAME`. On Linux, run
-   `sudo chown 1000:1000 config/images` so the API can write photos.
+2. Run `openssl rand -hex 32` once and put the result in `POSTGRES_PASSWORD`
+   in `config/.env`. Choose a strong, unique administrator password of at
+   least eight characters for `ADMIN_SECRET`; a longer passphrase works too.
+   Set `PROJECT_NAME` and a unique, permanent `COMPOSE_PROJECT_NAME`. Put the
+   password in single quotes in `config/.env` if it contains spaces, `#`, or
+   `$`; escape any apostrophe as `\'`.
 
 3. Start the backend:
 
