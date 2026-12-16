@@ -24,7 +24,7 @@ back to `development`.
 
 ## Set up and find the code
 
-For a local project backend, follow the [quick start](README.md#run-a-project-backend-locally).
+For a local project backend, follow the [quick start](docs/self-hosting.md#start-a-project).
 For development setup and checks, use the
 [mobile](app/README.md#develop-locally),
 [backend](backend/README.md#develop-and-test), or

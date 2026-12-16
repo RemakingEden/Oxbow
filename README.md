@@ -21,73 +21,21 @@ Download the [current Android ARM64 APK](https://github.com/RemakingEden/oxbow/r
 
 ## Deploy a project backend
 
-This setup for a small project includes an HTTPS address, PostgreSQL, a 5 GB
-photo disk, and SIFT photo alignment. It starts at about **$14.55/month** in
-US dollars, based on [Render's prices](https://render.com/pricing); extra
-storage, bandwidth, and taxes can add to the bill. The 512 MB service size is
-experimental for alignment. If memory runs out, Render may restart the service.
+Render can host an Oxbow project backend with an HTTPS address, a database,
+photo storage, and SIFT photo alignment. The guided setup starts at about
+**$14.55/month**. Review the services and cost before deploying.
 
 [![Deploy Oxbow project with photo alignment to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RemakingEden/oxbow/tree/feat/render-one-click-deploy)
 
-Sign in to Render, check that the branch is `feat/render-one-click-deploy` and
-**Blueprint Path** is `render.yaml`, then enter your project name and an
-administrator password in the form. It must be at least eight characters;
-choose one that is unique and difficult to guess. A longer password or a
-multiword passphrase works. Review the paid services,
-and select **Deploy Blueprint**. When the deploy
-finishes, copy the API service's HTTPS
-`onrender.com` address. In Oxbow, open **Projects → Join project** and enter
-that address. Type the same password
-into the app's **Administrator access** screen. Keep it private; anyone with it
-can administer this project. Render asks for it during the initial deployment.
+See the [Render deployment guide](docs/render-deployment.md) for setup,
+passwords, costs, backups, and updates. The [AWS deployment guide](backend/README.md#deploy-a-project-on-aws)
+covers another hosting option.
 
-`PROJECT_NAME` is the name people see in Oxbow. The Render service is named
-`oxbow-project` in the Blueprint, so its URL uses that name (or a variant if
-Render needs to avoid a collision).
+### Deploy a local backend
 
-The currently published Android APK needs an update before it can accept a
-password that is not a 64-character hexadecimal string. Until that app update
-is released, use this setup for testing only.
-
-Render keeps daily photo disk snapshots for seven days and paid PostgreSQL
-recovery for a limited period; keep independent backups for data you cannot
-replace. The photo disk can be increased later. The [Render deployment notes](docs/render-deployment.md)
-explain costs, backups, and updating a project. The [AWS deployment guide](backend/README.md#deploy-a-project-on-aws)
-is another public hosting option.
-
-## Run a project backend locally
-
-Install Docker with Compose to run a project backend on your computer. Its
-settings, database, and photos live together in one `config/` folder.
-
-1. Clone the repository and prepare the project folder:
-
-   ```sh
-   git clone https://github.com/RemakingEden/oxbow.git
-   cd oxbow
-   mkdir -p config/db config/images
-   cp .env.example config/.env
-   ```
-
-2. Run `openssl rand -hex 32` twice. In `config/.env`, use one result for
-   `POSTGRES_PASSWORD` and the other for `ADMIN_SECRET`. Set `PROJECT_NAME`
-   and a unique, permanent `COMPOSE_PROJECT_NAME`. On Linux, run
-   `sudo chown 1000:1000 config/images` so the API can write photos.
-
-3. Start the backend:
-
-   ```sh
-   docker compose --env-file config/.env up --build -d api database
-   ```
-
-Open `http://127.0.0.1:3000/api/v1/project` in a browser to see your project name. The backend listens on this computer only by default. For phone access on a trusted private network, see [local network access](docs/self-hosting.md#keep-a-local-project-private).
-
-Keep the `config/` folder when updating. The [self-hosting guide](docs/self-hosting.md)
-covers backups, multiple projects, and Linux folder permissions; the [backend
-guide](backend/README.md) covers optional photo alignment and other settings.
-
-> [!TIP]
-> Need a project people can reach over the internet? The [AWS deployment guide](backend/README.md#deploy-a-project-on-aws) covers setup, costs, and backups.
+Run a project backend on your own computer with Docker Compose. The
+[local deployment guide](docs/self-hosting.md#start-a-project) covers setup,
+phone access on a private network, photo alignment, and backups.
 
 ## Contribute
 

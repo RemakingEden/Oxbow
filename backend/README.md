@@ -1,10 +1,10 @@
 # Oxbow backend
 
-One backend serves one independently owned project. For the fastest local setup, use the [repository quick start](../README.md#run-a-project-backend-locally). It runs PostgreSQL and keeps uploaded photograph bytes in a host `config/` folder. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
+One backend serves one independently owned project. For the fastest local setup, use the [local deployment guide](../docs/self-hosting.md#start-a-project). It runs PostgreSQL and keeps uploaded photograph bytes in a host `config/` folder. The [API contract](../api/openapi.yaml) describes capture and retry behavior.
 
 ## Run locally with Docker Compose
 
-From the repository root, follow the [quick start](../README.md#run-a-project-backend-locally)
+From the repository root, follow the [quick start](../docs/self-hosting.md#start-a-project)
 to create `config/.env`, `config/db/`, and `config/images/`, then run
 `docker compose --env-file config/.env up --build -d api database`. Check
 `http://127.0.0.1:3000/api/v1/project`. Keep the Compose project name and
