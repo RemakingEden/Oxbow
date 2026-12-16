@@ -30,21 +30,25 @@ existing project requires updating its service plan and settings.
    Path** is `deploy/render/basic.yaml` or `deploy/render/alignment.yaml`,
    matching the button you picked. If Render shows a different path, enter the
    matching path before continuing.
-2. Give the Blueprint a name, enter your project's public name when asked for
-   `PROJECT_NAME`, review the services and their cost, then select **Deploy
+2. Give the Blueprint a name and enter your project's public name for
+   `PROJECT_NAME`. Use a password manager to generate at least four random
+   lowercase words, separated by single spaces, and enter them for
+   `ADMIN_SECRET`. Review the services and their cost, then select **Deploy
    Blueprint**. Wait for the API service to show a successful deployment.
 3. Open the API service's `https://…onrender.com` URL and add
    `/api/v1/project` to check its public project name. Copy only the base URL
    into Oxbow's **Projects → Join project** screen.
-4. To create spots when visitor spot creation is restricted, open the API
-   service's **Environment** page in Render. Reveal and copy `ADMIN_SECRET`.
-   Enter it in Oxbow's **Administrator access** screen. Keep it private and
+4. To create spots when visitor spot creation is restricted, type the same
+   passphrase into Oxbow's **Administrator access** screen. Keep it private and
    save it in a password manager. It is the credential for this project alone.
 
-The deploy creates a random 256-bit administrator secret. It accepts both the
-new base64 format and the original 64-character hexadecimal format. Use an
-Oxbow app version that supports base64 administrator secrets before trying to
-unlock a Render project. Existing saved hexadecimal credentials still work.
+Render prompts for the passphrase during the first Blueprint deployment; it
+does not suggest one. Generate the words randomly in a password manager rather
+than choosing a memorable phrase yourself. The backend checks the passphrase
+format when it starts. An invalid value prevents startup, so correct
+`ADMIN_SECRET` in the service's **Environment** page if deployment fails. Use
+an Oxbow app version that supports passphrases before trying to unlock a Render
+project. Existing saved hexadecimal and base64 credentials still work.
 
 ## Data and updates
 

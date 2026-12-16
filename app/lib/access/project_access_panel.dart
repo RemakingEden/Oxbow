@@ -118,7 +118,8 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                   enableSuggestions: false,
                   enableIMEPersonalizedLearning: false,
                   decoration: const InputDecoration(
-                    labelText: 'Administrator secret',
+                    labelText: 'Administrator passphrase or secret',
+                    helperText: 'Enter the passphrase set during deployment',
                     border: OutlineInputBorder(),
                   ),
                   onSubmitted: _controller.busy ? null : (_) => _unlock(),

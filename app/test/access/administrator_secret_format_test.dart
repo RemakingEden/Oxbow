@@ -9,5 +9,14 @@ void main() {
       isTrue,
     );
     expect(isAdministratorSecret('short'), isFalse);
+    expect(
+      isAdministratorSecret('planet meadow copper velvet'),
+      isTrue,
+    );
+    expect(isAdministratorSecret(List.filled(20, 'planet').join(' ')), isTrue);
+    expect(
+      isAdministratorSecret('planet meadow copper'),
+      isFalse,
+    );
   });
 }

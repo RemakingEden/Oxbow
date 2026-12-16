@@ -144,6 +144,21 @@ test("Render-generated administrator secret authenticates", async () => {
   assert.equal(response.json().isAdministrator, true);
   await app.close();
 });
+test("administrator passphrase authenticates without appearing in the response", async () => {
+  const passphrase = "planet meadow copper velvet harbor willow";
+  const app = await createApp(pool, { ...config, adminSecret: passphrase });
+  const response = await app.inject({
+    url: "/api/v1/access",
+    headers: {
+      "x-rewilding-installation": id,
+      authorization: `Bearer ${passphrase}`,
+    },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().isAdministrator, true);
+  assert.equal(response.body.includes(passphrase), false);
+  await app.close();
+});
 test("rotation invalidates old credentials without changing the installation", async () => {
   const app = await createApp(pool, { ...config, adminSecret: nextSecret });
   const headers = { "x-rewilding-installation": id };

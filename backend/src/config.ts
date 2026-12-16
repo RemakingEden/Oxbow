@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { readUploadLimits, type UploadLimits } from "./limits/upload_quota.js";
+import { isAdministratorSecret } from "./access/administrator_secret_format.js";
 
 export const stabilisationMethods = [
   "sift_similarity",
@@ -109,15 +110,9 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   const photoDirectory = resolve(env.PHOTO_DIRECTORY ?? "data/photos");
   const photoStorage = readPhotoStorage(env);
   const adminSecret = env.ADMIN_SECRET;
-  if (
-    !adminSecret ||
-    !(
-      /^[a-f0-9]{64}$/i.test(adminSecret) ||
-      /^(?:[A-Za-z0-9+/]{43}=)$/.test(adminSecret)
-    )
-  ) {
+  if (!adminSecret || !isAdministratorSecret(adminSecret)) {
     throw new Error(
-      "ADMIN_SECRET must be 64 hexadecimal characters or base64-encoded 32 bytes",
+      "ADMIN_SECRET must be 64 hexadecimal characters, base64-encoded 32 bytes, or at least four lowercase words separated by single spaces",
     );
   }
   const name = (env.PROJECT_NAME ?? "Oxbow Project").trim();

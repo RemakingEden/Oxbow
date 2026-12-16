@@ -41,6 +41,27 @@ test("Render-generated 256-bit administrator secrets are accepted", () => {
   );
 });
 
+test("four or more passphrase words are accepted without an upper word limit", () => {
+  const passphrase = "planet meadow copper velvet";
+  assert.equal(
+    readConfig({ ...required, ADMIN_SECRET: passphrase }).adminSecret,
+    passphrase,
+  );
+  const manyWords = Array(20).fill("planet").join(" ");
+  assert.equal(
+    readConfig({ ...required, ADMIN_SECRET: manyWords }).adminSecret,
+    manyWords,
+  );
+  for (const value of [
+    "planet meadow copper",
+    "planet meadow copper Velvet",
+    "planet  meadow copper velvet",
+    "planet-meadow-copper-velvet",
+  ]) {
+    assert.throws(() => readConfig({ ...required, ADMIN_SECRET: value }));
+  }
+});
+
 test("local projects keep filesystem photos by default", () => {
   const config = readConfig({
     ...required,

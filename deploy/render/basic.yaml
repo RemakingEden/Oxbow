@@ -23,7 +23,7 @@ services:
       - key: PHOTO_DIRECTORY
         value: /app/data/photos
       - key: ADMIN_SECRET
-        generateValue: true
+        sync: false
       - key: PROJECT_NAME
         sync: false
       - key: UPLOAD_IMAGE_COMPRESSION
