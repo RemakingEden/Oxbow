@@ -120,6 +120,7 @@ p { margin: 0; }
 .alignment-note { margin-top: 12px; color: var(--muted); font-size: 12px; }
 .photo-error { margin-top: 12px; color: #a33f37; font-size: 13px; }
 .site-footer { display: flex; justify-content: space-between; gap: 16px; padding: 24px clamp(20px, 5vw, 70px); border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+.site-footer a { color: var(--forest); }
 
 @media (max-width: 640px) {
   .site-header { min-height: 62px; gap: 12px; }
