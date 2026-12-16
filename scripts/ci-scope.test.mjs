@@ -14,12 +14,17 @@ test('change detector edits run only the required changes job', () => {
   });
 });
 
-test('web changes run only web checks', () => {
+test('deployment wiring changes run only the required changes job', () => {
   assert.deepEqual(scopesForFiles([
-    'web/app.mjs',
     '.github/workflows/pages.yaml',
     'scripts/publish-web-preview',
   ]), {
+    web: false, backend: false, stabilisation: false, android: false,
+  });
+});
+
+test('web changes run only web checks', () => {
+  assert.deepEqual(scopesForFiles(['web/app.mjs']), {
     web: true, backend: false, stabilisation: false, android: false,
   });
 });

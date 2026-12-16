@@ -8,11 +8,11 @@ export function scopesForFiles(files) {
   };
   for (const file of files) {
     if (file.endsWith('.md')) continue;
-    if (file.startsWith('scripts/ci-scope.')) continue;
-    // Deleted paths still appear in the PR diff; the removed preview helper belongs to web.
-    if (file === '.github/workflows/pages.yaml' || file === 'scripts/publish-web-preview') {
-      scopes.web = true;
-    } else if (file === '.github/workflows/android-release.yaml') {
+    // The changes job tests its own detector; deployment wiring has no app test target.
+    if (file.startsWith('scripts/ci-scope.') ||
+        file === '.github/workflows/pages.yaml' ||
+        file === 'scripts/publish-web-preview') continue;
+    if (file === '.github/workflows/android-release.yaml') {
       scopes.android = true;
     } else if (file.startsWith('.github/workflows/') || file.startsWith('api/')) {
       all();
