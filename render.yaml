@@ -28,8 +28,6 @@ services:
         sync: false
       - key: UPLOAD_IMAGE_COMPRESSION
         value: "true"
-      - key: UPLOAD_IMAGE_MAX_EDGE
-        value: "1200"
       - key: STABILISATION_MAX_DECODED_PIXELS
         value: "1500000"
       - key: STABILISATION_ENABLED
