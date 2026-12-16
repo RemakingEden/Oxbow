@@ -162,7 +162,11 @@ void main() {
       '${root.path}/spots.sqlite',
       Directory('${root.path}/originals'),
     );
-    shared = SharedSpots(openCache: () async => cache, api: api);
+    shared = SharedSpots(
+      openCache: () async => cache,
+      api: api,
+      prewarmReferences: false,
+    );
     await shared.updateProjects([meadow]);
     selected = shared.spots.single;
   });
@@ -1319,16 +1323,24 @@ void main() {
       await removeCachedRepeat(tester);
       final gate = Completer<List<int>>();
       api.imageGates[repeatId] = gate;
+      api.imageReads.clear();
       await tester.runAsync(() async {
         tester
             .widget<Slider>(find.byKey(const ValueKey('photo-timeline-slider')))
             .onChanged!(.5);
       });
+      await waitForPhotoRead(tester, repeatId);
       await tester.pumpWidget(const SizedBox());
       gate.complete(api.bytes);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
+      await tester.runAsync(() async {
+        for (var attempt = 0; attempt < 200; attempt++) {
+          if (await cache.cachedImage(selected.project, api.rows[1]) != null) {
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        fail('Pending image was not saved before test teardown');
+      });
       await tester.pump();
       expect(tester.takeException(), isNull);
     },
