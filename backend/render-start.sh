@@ -17,22 +17,6 @@ trap 'stop; exit 0' TERM INT
 setpriv --reuid=node --regid=node --init-groups node dist/server.js &
 pids+=("$!")
 if [[ "${STABILISATION_ENABLED:-false}" == true ]]; then
-  ready=false
-  for attempt in {1..60}; do
-    if node -e 'fetch(`http://127.0.0.1:${process.env.PORT ?? 3000}/health/ready`).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))'; then
-      ready=true
-      break
-    fi
-    if ! kill -0 "${pids[0]}" 2>/dev/null; then
-      wait "${pids[0]}" || exit $?
-      exit 1
-    fi
-    sleep 1
-  done
-  if [[ "$ready" != true ]]; then
-    stop
-    exit 1
-  fi
   echo 'Starting stabilisation worker'
   setpriv --reuid=node --regid=node --init-groups node dist/stabilisation/worker.js &
   pids+=("$!")
