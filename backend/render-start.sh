@@ -33,6 +33,7 @@ if [[ "${STABILISATION_ENABLED:-false}" == true ]]; then
     stop
     exit 1
   fi
+  echo 'Starting stabilisation worker'
   setpriv --reuid=node --regid=node --init-groups node dist/stabilisation/worker.js &
   pids+=("$!")
 fi
