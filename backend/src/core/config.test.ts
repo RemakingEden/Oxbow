@@ -30,6 +30,17 @@ const required = {
   ADMIN_SECRET: "a".repeat(64),
 };
 
+test("Render-generated 256-bit administrator secrets are accepted", () => {
+  const secret = Buffer.alloc(32, 7).toString("base64");
+  assert.equal(
+    readConfig({ ...required, ADMIN_SECRET: secret }).adminSecret,
+    secret,
+  );
+  assert.throws(() =>
+    readConfig({ ...required, ADMIN_SECRET: secret.slice(0, -1) }),
+  );
+});
+
 test("local projects keep filesystem photos by default", () => {
   const config = readConfig({
     ...required,

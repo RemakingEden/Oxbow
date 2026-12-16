@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_contract_limits.dart';
+import '../access/administrator_secret_format.dart';
 import '../access/administrator_secrets.dart';
 import '../projects/project_api.dart';
 import 'capture_files.dart';
@@ -213,7 +214,7 @@ class CaptureUploadApi {
     }
     attempt.check();
     if (!intent.isRepeat && !project.allowVisitorSpotCreation) {
-      if (secret == null || !RegExp(r'^[a-fA-F0-9]{64}$').hasMatch(secret)) {
+      if (secret == null || !isAdministratorSecret(secret)) {
         throw const CaptureUploadFailure(UploadFailureKind.credentials);
       }
     }

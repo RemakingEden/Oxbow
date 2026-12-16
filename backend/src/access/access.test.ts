@@ -9,6 +9,7 @@ import { requireAdministrator, requireSpotCreation } from "./access.js";
 
 const secret = "a".repeat(64);
 const nextSecret = "b".repeat(64);
+const renderSecret = Buffer.alloc(32, 7).toString("base64");
 const pool = new pg.Pool({
   connectionString:
     process.env.TEST_DATABASE_URL ??
@@ -129,6 +130,20 @@ for (const policy of [false, true]) {
     await app.close();
   });
 }
+
+test("Render-generated administrator secret authenticates", async () => {
+  const app = await createApp(pool, { ...config, adminSecret: renderSecret });
+  const response = await app.inject({
+    url: "/api/v1/access",
+    headers: {
+      "x-rewilding-installation": id,
+      authorization: `Bearer ${renderSecret}`,
+    },
+  });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.json().isAdministrator, true);
+  await app.close();
+});
 test("rotation invalidates old credentials without changing the installation", async () => {
   const app = await createApp(pool, { ...config, adminSecret: nextSecret });
   const headers = { "x-rewilding-installation": id };

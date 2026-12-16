@@ -45,7 +45,9 @@ export async function resolveAccess(
   const authorization = request.headers.authorization;
   let isAdministrator = false;
   if (authorization !== undefined) {
-    const match = /^Bearer ([a-f0-9]{64})$/i.exec(authorization);
+    const match = /^Bearer ([a-f0-9]{64}|[A-Za-z0-9+/]{43}=)$/i.exec(
+      authorization,
+    );
     const candidate = match?.[1];
     const digest = (value: string) =>
       createHash("sha256").update(value).digest();

@@ -979,7 +979,7 @@ components:
     administratorSecret:
       type: http
       scheme: bearer
-      description: Per-deployment shared administrator secret; never send to a different backend
+      description: Per-deployment 64-character hexadecimal or base64-encoded 32-byte administrator secret; never send to a different backend
   responses:
     UploadRateLimit:
       description: Daily upload limit or minimum interval between published visitor photos at this spot; verified administrators bypass these limits
