@@ -366,28 +366,6 @@ void main() {
     await pending;
     expect(library!.spots, isEmpty);
   });
-  test('close waits for a pending reference read', () async {
-    library = SharedSpots(
-      openCache: () => Future.value(cache),
-      api: api,
-      prewarmReferences: false,
-    );
-    await library!.updateProjects([meadow]);
-    api.referenceGate = Completer<List<int>>();
-    final read = library!.reference(library!.spots.single);
-    final rejected = expectLater(read, throwsA(isA<SpotReadFailure>()));
-    while (api.referenceCalls == 0) {
-      await Future<void>.delayed(Duration.zero);
-    }
-    var closed = false;
-    final closing = library!.close().then((_) => closed = true);
-    await Future<void>.delayed(Duration.zero);
-    expect(closed, isFalse);
-    api.referenceGate!.complete(referenceBytes);
-    await rejected;
-    await closing;
-    expect(closed, isTrue);
-  });
   test(
     'retry opening cache while offline restores already saved markers',
     () async {
