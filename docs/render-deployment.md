@@ -22,6 +22,11 @@ Hobby workspace has no separate monthly subscription. Photo alignment runs in
 the same service as the API because a Render disk can attach to only one
 service. The 512 MB size is experimental for SIFT alignment. Monitor the
 service's memory, restarts, and alignment results while testing real photos.
+Concurrent users and uploads share that small service with SIFT, so a busy
+project can slow down or run out of memory. The low-cost AWS micro deployment
+also has limited capacity; the larger AWS deployment gives alignment its own
+worker with more memory.
+
 If it runs out of memory, increase the service plan in Render; the 2 GB plan
 is $25/month for the service, making the estimated total $32.55/month.
 

@@ -4,36 +4,14 @@ Each Oxbow project runs its own API, PostgreSQL database, and photo storage. You
 
 ## Start a project
 
-1. Install Docker with Compose. Clone the repository and prepare a project folder:
-
-   ```sh
-   git clone https://github.com/RemakingEden/oxbow.git
-   cd oxbow
-   mkdir -p config/db config/images
-   cp .env.example config/.env
-   ```
-
-2. Run `openssl rand -hex 32` twice. In `config/.env`, use one result for
-   `POSTGRES_PASSWORD` and the other for `ADMIN_SECRET`. Set `PROJECT_NAME`
-   and a unique, permanent `COMPOSE_PROJECT_NAME`. On Linux, run
-   `sudo chown 1000:1000 config/images` so the API can write photos.
-
-3. Start the backend:
-
-   ```sh
-   docker compose --env-file config/.env up --build -d api database
-   ```
-
-Open `http://127.0.0.1:3000/api/v1/project` in a browser to check the project
-name. The backend listens on this computer only by default. For phone access
-on a trusted private network, see [local network access](#keep-a-local-project-private).
-
-This setup creates `config/.env`, `config/db/`, and `config/images/` in the checkout.
+Follow the [repository quick start](../README.md#deploy-a-local-backend).
+It creates `config/.env`, `config/db/`, and `config/images/` in the checkout.
 `config/.env` holds the project name, port, and secrets. `OXBOW_CONFIG_DIR`
 points Compose to that folder and defaults to `./config`. The `config/` folder is
 ignored by Git; keep it when updating the checkout.
 
-For optional photo alignment, see the [backend guide](../backend/README.md#run-locally-with-docker-compose)
+Check the running API with `curl http://127.0.0.1:3000/api/v1/project`. For
+optional photo alignment, see the [backend guide](../backend/README.md#run-locally-with-docker-compose)
 to start the worker.
 
 ## Run more than one project on the same host

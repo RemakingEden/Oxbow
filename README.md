@@ -23,7 +23,9 @@ Download the [current Android ARM64 APK](https://github.com/RemakingEden/oxbow/r
 
 Render can host an Oxbow project backend with an HTTPS address, a database,
 photo storage, and SIFT photo alignment. The guided setup starts at about
-**$14.55/month**. Review the services and cost before deploying.
+**$14.55/month**. Its 512 MB service runs both the API and SIFT, with less
+headroom than the larger AWS deployment. It may slow down or restart when many
+people use the project at once. Review the services and cost before deploying.
 
 [![Deploy Oxbow project with photo alignment to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/RemakingEden/oxbow/tree/feat/render-one-click-deploy)
 
@@ -33,9 +35,34 @@ covers another hosting option.
 
 ### Deploy a local backend
 
-Run a project backend on your own computer with Docker Compose. The
-[local deployment guide](docs/self-hosting.md#start-a-project) covers setup,
-phone access on a private network, photo alignment, and backups.
+Install Docker with Compose to run a project backend on your computer. Its
+settings, database, and photos live together in one `config/` folder.
+
+1. Clone the repository and prepare the project folder:
+
+   ```sh
+   git clone https://github.com/RemakingEden/oxbow.git
+   cd oxbow
+   mkdir -p config/db config/images
+   cp .env.example config/.env
+   ```
+
+2. Run `openssl rand -hex 32` twice. In `config/.env`, use one result for
+   `POSTGRES_PASSWORD` and the other for `ADMIN_SECRET`. Set `PROJECT_NAME`
+   and a unique, permanent `COMPOSE_PROJECT_NAME`. On Linux, run
+   `sudo chown 1000:1000 config/images` so the API can write photos.
+
+3. Start the backend:
+
+   ```sh
+   docker compose --env-file config/.env up --build -d api database
+   ```
+
+Open `http://127.0.0.1:3000/api/v1/project` in a browser to see your project name. The backend listens on this computer only by default. For phone access on a trusted private network, see [local network access](docs/self-hosting.md#keep-a-local-project-private).
+
+Keep the `config/` folder when updating. The [self-hosting guide](docs/self-hosting.md)
+covers backups, multiple projects, and Linux folder permissions; the [backend
+guide](backend/README.md) covers optional photo alignment and other settings.
 
 ## Contribute
 
