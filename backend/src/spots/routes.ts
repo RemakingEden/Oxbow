@@ -445,6 +445,26 @@ export function registerSpots(
     },
   );
   app.get<{ Params: { spotId: string } }>(
+    "/api/v1/spots/:spotId/capture-availability",
+    { onRequest: requireProjectAccess(pool, config) },
+    async (request, reply) => {
+      try {
+        const access = await resolveAccess(request, reply, pool, config);
+        if (!access) return reply;
+        return reply
+          .header("Cache-Control", "no-store")
+          .send(
+            await storage.captureAvailability(
+              request.params.spotId,
+              access.isAdministrator,
+            ),
+          );
+      } catch (error) {
+        return failure(reply, error);
+      }
+    },
+  );
+  app.get<{ Params: { spotId: string } }>(
     "/api/v1/spots/:spotId",
     { onRequest: requireProjectAccess(pool, config) },
     async (request, reply) => {

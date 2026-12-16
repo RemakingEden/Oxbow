@@ -42,6 +42,42 @@ export class SpotStorage {
   private readonly reader: SpotReader;
   private readonly stabilisation: Config["stabilisation"];
   private readonly work: WorkStore;
+  private async cooldownSeconds(
+    client: Pool | PoolClient,
+    spotId: string,
+  ): Promise<number> {
+    if (this.minPublicationIntervalSeconds === 0) return 0;
+    const latest = await client.query<{ received_at: Date | null }>(
+      "SELECT MAX(received_at) AS received_at FROM observations WHERE spot_id=$1 AND state='complete'",
+      [spotId],
+    );
+    const receivedAt = latest.rows[0]?.received_at;
+    if (!receivedAt) return 0;
+    return Math.max(
+      0,
+      Math.ceil(
+        (receivedAt.getTime() +
+          this.minPublicationIntervalSeconds * 1000 -
+          Date.now()) /
+          1000,
+      ),
+    );
+  }
+
+  async captureAvailability(spotId: string, isAdministrator = false) {
+    if (!validId(spotId))
+      throw new StorageFailure(400, "Invalid spot identifier");
+    const spot = await this.pool.query(
+      "SELECT 1 FROM spot_baselines WHERE spot_id=$1 AND state='complete' AND (removal_state='active' OR (removal_state='marked' AND purge_after>clock_timestamp() AND $2))",
+      [spotId, isAdministrator],
+    );
+    if (!spot.rowCount) throw new StorageFailure(404, "Spot not found");
+    return {
+      retryAfterSeconds: isAdministrator
+        ? 0
+        : await this.cooldownSeconds(this.pool, spotId),
+    };
+  }
   description(spotId: string, isAdministrator = false) {
     return this.reader.description(spotId, isAdministrator);
   }
@@ -350,22 +386,9 @@ export class SpotStorage {
         !isAdministrator &&
         this.minPublicationIntervalSeconds > 0
       ) {
-        const latest = await client.query<{ received_at: Date | null }>(
-          "SELECT MAX(received_at) AS received_at FROM observations WHERE spot_id=$1 AND state='complete'",
-          [spotId],
-        );
-        const receivedAt = latest.rows[0]?.received_at;
-        if (receivedAt) {
-          const remainingMilliseconds =
-            receivedAt.getTime() +
-            this.minPublicationIntervalSeconds * 1000 -
-            Date.now();
-          if (remainingMilliseconds > 0) {
-            throw new PublicationCooldownExceeded(
-              Math.ceil(remainingMilliseconds / 1000),
-            );
-          }
-        }
+        const retryAfterSeconds = await this.cooldownSeconds(client, spotId);
+        if (retryAfterSeconds > 0)
+          throw new PublicationCooldownExceeded(retryAfterSeconds);
       }
       if (row?.state !== "complete") await reserveQuota?.();
       if (row) {

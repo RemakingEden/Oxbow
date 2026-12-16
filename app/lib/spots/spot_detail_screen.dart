@@ -305,6 +305,35 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
       _captureError = null;
     });
     try {
+      final retryAfterSeconds = await widget.library.captureAvailability(
+        selected,
+        administratorSecret: _administratorSecret,
+      );
+      if (!mounted || revision != _revision) return;
+      if (retryAfterSeconds > 0) {
+        final minutes = (retryAfterSeconds / 60).ceil();
+        final hours = minutes ~/ 60;
+        final remainingMinutes = minutes % 60;
+        final wait = hours == 0
+            ? '$minutes ${minutes == 1 ? 'minute' : 'minutes'}'
+            : '$hours ${hours == 1 ? 'hour' : 'hours'}${remainingMinutes == 0 ? '' : ' and $remainingMinutes ${remainingMinutes == 1 ? 'minute' : 'minutes'}'}';
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Wait before taking another photo'),
+            content: Text(
+              'This spot is ready for another photo in about $wait.',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
       await captures.open();
       if (!mounted || revision != _revision) return;
       if (!captures.ready) {

@@ -427,6 +427,20 @@ class SharedSpots extends ChangeNotifier {
     }
   }
 
+  Future<int> captureAvailability(
+    ScopedSpot selected, {
+    String? administratorSecret,
+  }) async {
+    if (!_current(selected.project)) {
+      throw const SpotReadFailure(SpotFailureKind.identity);
+    }
+    return _api.captureAvailability(
+      selected.project,
+      selected.spot.spotId,
+      administratorSecret: administratorSecret,
+    );
+  }
+
   Future<SpotDescription?> cachedDescription(ScopedSpot selected) async {
     await _ensureOpen();
     if (_cache == null) throw const SpotReadFailure(SpotFailureKind.storage);

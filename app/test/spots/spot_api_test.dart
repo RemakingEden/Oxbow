@@ -76,6 +76,38 @@ void main() {
   });
   tearDown(() => api.close());
   test(
+    'capture availability reads the wait and sends administrator access',
+    () async {
+      handler = (request) async {
+        calls.add(request);
+        if (request.url.path.endsWith('/project')) {
+          return http.Response(jsonEncode(discovery), 200);
+        }
+        expect(
+          request.url.path,
+          '/api/v1/spots/11111111-1111-4111-8111-111111111111/capture-availability',
+        );
+        expect(
+          request.headers['X-Rewilding-Installation'],
+          meadow.installationId,
+        );
+        expect(
+          request.headers['Authorization'],
+          administratorAuthorization('a' * 64),
+        );
+        return http.Response(jsonEncode({'retryAfterSeconds': 3510}), 200);
+      };
+      expect(
+        await api.captureAvailability(
+          meadow,
+          '11111111-1111-4111-8111-111111111111',
+          administratorSecret: 'a' * 64,
+        ),
+        3510,
+      );
+    },
+  );
+  test(
     'administrator photo deletion sends the scoped permanent-delete request',
     () async {
       handler = (request) async {

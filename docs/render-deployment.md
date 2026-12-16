@@ -34,6 +34,15 @@ and refuses photos above either limit. The alignment worker can reduce larger
 stored photos to at most 1 million pixels when processing them. A busy service
 can still run out of memory on the 512 MB plan.
 
+The Blueprint allows 24 uploads or 120 MiB per project and 12 uploads or
+60 MiB per spot each UTC day. It also waits one hour between visitor photos
+at the same spot. Oxbow checks that wait when someone selects **Take another
+photo** and shows the remaining time before opening the camera. Render checks
+again at upload in case another person publishes during capture. You can
+adjust these limits on the service's **Environment** page.
+For a Blueprint created before these limits were added, use **Manual sync**
+on the Blueprint page to apply them, then deploy the updated API service.
+
 If it runs out of memory, increase the service plan in Render; the 2 GB plan
 is $25/month for the service, making the estimated total $32.55/month.
 

@@ -22,6 +22,14 @@ services:
         value: 3000
       - key: PHOTO_DIRECTORY
         value: /app/data/photos
+      - key: PROJECT_DAILY_UPLOAD_COUNT
+        value: "24"
+      - key: PROJECT_DAILY_UPLOAD_BYTES
+        value: "125829120"
+      - key: SPOT_DAILY_UPLOAD_COUNT
+        value: "12"
+      - key: SPOT_DAILY_UPLOAD_BYTES
+        value: "62914560"
       - key: ADMIN_PASSWORD_MIN_8_CHARACTERS_CHOOSE_STRONG_PASSWORD
         sync: false
       - key: PROJECT_NAME

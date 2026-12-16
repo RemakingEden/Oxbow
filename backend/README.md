@@ -26,13 +26,18 @@ start the alignment worker too.
   `config/images/`. Back up the database and photos together.
 - `PROJECT_DAILY_UPLOAD_COUNT`, `PROJECT_DAILY_UPLOAD_BYTES`,
   `SPOT_DAILY_UPLOAD_COUNT`, and `SPOT_DAILY_UPLOAD_BYTES` are UTC daily limits.
-  Each defaults to `0` (disabled). They are shared through PostgreSQL; a
+  The supplied deployment examples allow 24 uploads or 120 MiB per project
+  and 12 uploads or 60 MiB per spot each day. Set a limit to `0` to disable it.
+  They are shared through PostgreSQL; a
   rejected upload returns `429` with `Retry-After`.
 - `SPOT_MIN_PUBLICATION_INTERVAL_SECONDS` defaults to `3600` (one hour);
   `0` disables it. A visitor who publishes another photo at the same spot too
   soon gets `429` with `Retry-After`. Cancelling an unpromoted review stage
   frees its daily upload allowance. Verified administrators bypass these
-  limits and the per-spot interval.
+  limits and the per-spot interval. `GET /api/v1/spots/:spotId/capture-availability`
+  reports `retryAfterSeconds` so the app can explain the wait before opening
+  the camera. Uploads still check the interval in case another visitor
+  publishes in the meantime.
 - `UPLOAD_IMAGE_COMPRESSION=true` tells Oxbow to upload a
   capture-scoped JPEG. `UPLOAD_IMAGE_MAX_EDGE` defaults to `2560` pixels and
   `UPLOAD_IMAGE_QUALITY` to `85`. The original remains on the phone. When

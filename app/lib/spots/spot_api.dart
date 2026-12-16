@@ -63,6 +63,30 @@ class SpotApi {
         return SpotDescription.fromJson(json, project, spotId);
       });
 
+  Future<int> captureAvailability(
+    Project project,
+    String spotId, {
+    String? administratorSecret,
+  }) => _read(project, (attempt) async {
+    final response = await _get(
+      attempt,
+      project,
+      '/api/v1/spots/$spotId/capture-availability',
+      administratorSecret: administratorSecret,
+    );
+    final bytes = await _bytes(attempt, response, 8192);
+    try {
+      final json = jsonDecode(utf8.decode(bytes));
+      final seconds = json['retryAfterSeconds'];
+      if (seconds is! int || seconds < 0 || seconds > 604800) {
+        throw const FormatException();
+      }
+      return seconds;
+    } catch (_) {
+      throw const SpotReadFailure(SpotFailureKind.malformed);
+    }
+  });
+
   Future<SpotDescription> updateDescription(
     Project project,
     String spotId,
@@ -158,6 +182,7 @@ class SpotApi {
     Project project,
     String suffix, {
     bool feed = false,
+    String? administratorSecret,
   }) async {
     attempt.check();
     final request = http.AbortableRequest(
@@ -166,7 +191,8 @@ class SpotApi {
       abortTrigger: attempt.cancelled.future,
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
-    final secret = _administratorSecrets[spotScope(project)];
+    final secret =
+        administratorSecret ?? _administratorSecrets[spotScope(project)];
     if (secret != null && !suffix.startsWith('/api/v1/spots?')) {
       request.headers['Authorization'] = administratorAuthorization(secret);
     }
