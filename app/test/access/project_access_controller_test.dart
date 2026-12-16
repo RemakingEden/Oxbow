@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:rewilding_app/access/administrator_secret_format.dart';
 import 'package:rewilding_app/access/project_access_api.dart';
 import 'package:rewilding_app/access/project_access_controller.dart';
 import 'package:rewilding_app/projects/project_api.dart';
@@ -28,8 +27,7 @@ void main() {
         return http.Response(jsonEncode(discovery()), 200);
       }
       final token = request.headers['Authorization'];
-      if (token != null &&
-          (token != administratorAuthorization(secret) || revoked)) {
+      if (token != null && (token != 'Bearer $secret' || revoked)) {
         return http.Response('{}', 401);
       }
       return http.Response(

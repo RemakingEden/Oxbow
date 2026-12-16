@@ -21,7 +21,7 @@ paths:
         an observation or modifies an original. The final new-spot upload still
         checks spot-creation permission. Visitor photos are checked for explicit
         nudity before staging. A flagged photo is rejected without retaining bytes.
-        Administrators may supply their authorization header to bypass this check.
+        Administrators may supply their bearer token to bypass this check.
       parameters:
         - $ref: "#/components/parameters/Installation"
         - in: path
@@ -977,10 +977,9 @@ components:
         format: uuid
   securitySchemes:
     administratorSecret:
-      type: apiKey
-      in: header
-      name: Authorization
-      description: Per-deployment administrator password. Send as Oxbow followed by a space and the base64url-encoded UTF-8 password. Legacy hexadecimal, base64, and passphrase credentials can also use Bearer. Never send it to a different backend.
+      type: http
+      scheme: bearer
+      description: Per-deployment 64-character hexadecimal or base64-encoded 32-byte administrator secret; never send to a different backend
   responses:
     UploadRateLimit:
       description: Daily upload limit or minimum interval between published visitor photos at this spot; verified administrators bypass these limits

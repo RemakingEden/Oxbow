@@ -159,34 +159,6 @@ test("administrator passphrase authenticates without appearing in the response",
   assert.equal(response.body.includes(passphrase), false);
   await app.close();
 });
-test("encoded administrator password supports spaces, symbols, and Unicode", async () => {
-  const password = "Words with SPACES! café 🔑";
-  const app = await createApp(pool, { ...config, adminSecret: password });
-  const encoded = Buffer.from(password, "utf8").toString("base64url");
-  const response = await app.inject({
-    url: "/api/v1/access",
-    headers: {
-      "x-rewilding-installation": id,
-      authorization: `Oxbow ${encoded}`,
-    },
-  });
-  assert.equal(response.statusCode, 200);
-  assert.equal(response.json().isAdministrator, true);
-  assert.ok(!response.body.includes(password));
-  assert.equal(
-    (
-      await app.inject({
-        url: "/api/v1/access",
-        headers: {
-          "x-rewilding-installation": id,
-          authorization: `Oxbow ${Buffer.from("wrong").toString("base64url")}`,
-        },
-      })
-    ).statusCode,
-    401,
-  );
-  await app.close();
-});
 test("rotation invalidates old credentials without changing the installation", async () => {
   const app = await createApp(pool, { ...config, adminSecret: nextSecret });
   const headers = { "x-rewilding-installation": id };
@@ -225,8 +197,15 @@ test("database outage fails closed without disclosing credentials", async () => 
   await app.close();
   await broken.end();
 });
-test("startup rejects a missing or empty administrator password", () => {
-  for (const value of [undefined, ""]) {
+test("startup rejects missing and malformed administrator secrets", () => {
+  for (const value of [
+    undefined,
+    "",
+    "short",
+    "x".repeat(64),
+    "a".repeat(63),
+    "a".repeat(65),
+  ]) {
     assert.throws(() =>
       readConfig({
         DATABASE_URL: "postgres://localhost/test",

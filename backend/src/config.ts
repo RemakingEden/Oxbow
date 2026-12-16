@@ -110,11 +110,12 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   const photoDirectory = resolve(env.PHOTO_DIRECTORY ?? "data/photos");
   const photoStorage = readPhotoStorage(env);
   const adminSecret =
-    env.ADMIN_PASSWORD ??
     env.ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES ??
     env.ADMIN_SECRET;
   if (!adminSecret || !isAdministratorSecret(adminSecret)) {
-    throw new Error("Administrator password must not be empty");
+    throw new Error(
+      "ADMIN_SECRET must be 64 hexadecimal characters, base64-encoded 32 bytes, or at least four lowercase words separated by single spaces",
+    );
   }
   const name = (env.PROJECT_NAME ?? "Oxbow Project").trim();
   const attribution = (

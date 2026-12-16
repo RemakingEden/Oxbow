@@ -36,30 +36,46 @@ test("Render-generated 256-bit administrator secrets are accepted", () => {
     readConfig({ ...required, ADMIN_SECRET: secret }).adminSecret,
     secret,
   );
-  assert.equal(
-    readConfig({ ...required, ADMIN_SECRET: secret.slice(0, -1) }).adminSecret,
-    secret.slice(0, -1),
+  assert.throws(() =>
+    readConfig({ ...required, ADMIN_SECRET: secret.slice(0, -1) }),
   );
 });
 
-test("administrator password accepts user-chosen text without complexity rules", () => {
-  for (const value of ["short", "Words with SPACES!", "café 🔑"]) {
-    assert.equal(
-      readConfig({ ...required, ADMIN_SECRET: value }).adminSecret,
-      value,
-    );
+test("four or more passphrase words are accepted without an upper word limit", () => {
+  const passphrase = "planet meadow copper velvet";
+  assert.equal(
+    readConfig({ ...required, ADMIN_SECRET: passphrase }).adminSecret,
+    passphrase,
+  );
+  const manyWords = Array(20).fill("planet").join(" ");
+  assert.equal(
+    readConfig({ ...required, ADMIN_SECRET: manyWords }).adminSecret,
+    manyWords,
+  );
+  for (const value of [
+    "planet meadow copper",
+    "planet meadow copper Velvet",
+    "planet  meadow copper velvet",
+    "planet-meadow-copper-velvet",
+  ]) {
+    assert.throws(() => readConfig({ ...required, ADMIN_SECRET: value }));
   }
 });
 
-test("Render's password prompt configures administrator access", () => {
-  const password = "Words with SPACES!";
+test("Render's descriptive passphrase prompt configures administrator access", () => {
+  const passphrase = "planet meadow copper velvet";
   const render = {
     DATABASE_URL: required.DATABASE_URL,
-    ADMIN_PASSWORD: password,
+    ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES: passphrase,
   };
-  assert.equal(readConfig(render).adminSecret, password);
-  assert.equal(readConfig({ ...required, ...render }).adminSecret, password);
-  assert.throws(() => readConfig({ ...render, ADMIN_PASSWORD: "" }));
+  assert.equal(readConfig(render).adminSecret, passphrase);
+  assert.throws(() =>
+    readConfig({
+      ...render,
+      ADMIN_PASSPHRASE_4_PLUS_RANDOM_LOWERCASE_WORDS_SINGLE_SPACES:
+        "planet meadow copper",
+    }),
+  );
 });
 
 test("local projects keep filesystem photos by default", () => {

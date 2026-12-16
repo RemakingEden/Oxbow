@@ -52,7 +52,7 @@ class ProjectAccessController extends ChangeNotifier {
   }
 
   Future<void> unlock(String secret) => _run(() async {
-    final candidate = secret;
+    final candidate = secret.trim();
     final access = await _api.check(_project, secret: candidate);
     if (_disposed) return;
     await _secrets.write(_project, candidate);
