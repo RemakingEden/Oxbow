@@ -1,9 +1,8 @@
-import '../community/community.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
 import '../api_contract_limits.dart';
+import '../community/guidelines.dart';
 import 'shared_spot.dart';
 import 'shared_spots.dart';
 import 'spot_description.dart';
@@ -45,8 +44,7 @@ class _SpotDescriptionEditorState extends State<SpotDescriptionEditor> {
   }
 
   Future<void> _save() async {
-    final community = Community.current;
-    if (community != null && !await community.accept(context)) return;
+    if (!await ensureGuidelinesAccepted(context)) return;
     if (!mounted) return;
     if (_saving) return;
     setState(() {

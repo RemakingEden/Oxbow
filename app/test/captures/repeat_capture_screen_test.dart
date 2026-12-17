@@ -451,6 +451,32 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('blocked photo staging explains the project restriction', (
+      tester,
+    ) async {
+      stageReply.complete(
+        http.Response(jsonEncode({'code': 'contributor_blocked'}), 403),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CaptureScreen.repeat(
+            library: reviewLibrary,
+            target: configuredTarget,
+          ),
+        ),
+      );
+      await waitFor(tester, find.text('Take photograph'));
+      await tester.runAsync(() => tester.tap(find.text('Take photograph')));
+      await waitFor(tester, find.text('Retry upload'));
+      expect(
+        find.textContaining('project does not allow uploads'),
+        findsOneWidget,
+      );
+      final confirm = find.widgetWithText(FilledButton, 'Confirm photo');
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('offline photo staging blocks confirmation until retry', (
       tester,
     ) async {

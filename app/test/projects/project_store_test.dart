@@ -25,6 +25,14 @@ void main() {
     await store.database.close();
     await directory.delete(recursive: true);
   });
+  test('guidelines acceptance applies across projects and restarts', () async {
+    final community = await Community.open(store.database);
+    expect(community.guidelinesAccepted, isFalse);
+    await community.acceptGuidelines();
+    await store.database.close();
+    store = await ProjectStore.open(databaseFactoryFfi, file);
+    expect((await Community.open(store.database)).guidelinesAccepted, isTrue);
+  });
   test('contributor identity and blocking survive restart and stay project specific', () async {
     final a = Project.fromJson(discovery(), 'https://a.example');
     final b = Project.fromJson(discovery(), 'https://b.example');

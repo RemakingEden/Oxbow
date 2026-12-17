@@ -287,27 +287,23 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
-      if (Community.current != null &&
-          _rows.isNotEmpty &&
-          _earlier == _later &&
-          _localCapture(_rows[_earlier]) == null)
-        PhotoMenu(
-          widget.selected.project,
-          _rows[_earlier].observationId,
-          _rows[_earlier].contributorId,
-          () => _refreshView(() {}),
-        ),
-      if (widget.onDeletePhoto != null &&
-          _rows.isNotEmpty &&
-          _earlier == _later &&
-          _rows[_earlier].observationId != widget.selected.spot.observationId &&
-          _localCapture(_rows[_earlier]) == null)
-        IconButton(
-          key: const ValueKey('delete-spot-photo'),
-          tooltip: 'Delete this photo',
-          onPressed: () => widget.onDeletePhoto!(_rows[_earlier]),
-          icon: const Icon(Icons.delete_outline),
-        ),
+      if (_actionPhoto case final photo?) ...[
+        if (CommunityScope.maybeOf(context) != null)
+          PhotoMenu(
+            widget.selected.project,
+            photo.observationId,
+            photo.contributorId,
+            () => _refreshView(() {}),
+          ),
+        if (widget.onDeletePhoto case final delete?
+            when photo.observationId != widget.selected.spot.observationId)
+          IconButton(
+            key: const ValueKey('delete-spot-photo'),
+            tooltip: 'Delete this photo',
+            onPressed: () => delete(photo),
+            icon: const Icon(Icons.delete_outline),
+          ),
+      ],
       if (widget.onTakePhoto != null)
         Tooltip(
           message: 'Take another photo',

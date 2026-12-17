@@ -1,26 +1,25 @@
-import '../community/community.dart';
-
-import 'dart:io';
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:flutter_map/flutter_map.dart';
 
 import '../api_contract_limits.dart';
+import '../community/guidelines.dart';
 import '../projects/project.dart';
+import '../spots/shared_spot.dart';
+import '../spots/spot_description_hint.dart';
 import 'capture_camera.dart';
 import 'capture_library.dart';
 import 'capture_record.dart';
-import 'capture_session.dart';
 import 'capture_review_screen.dart';
+import 'capture_session.dart';
+import 'repeat_capture.dart';
 import 'saved_captures_screen.dart';
 import 'spot_location_screen.dart';
-import '../spots/shared_spot.dart';
-import '../spots/spot_description_hint.dart';
-import 'repeat_capture.dart';
 
 part 'capture_screen_layout.dart';
 
@@ -351,8 +350,7 @@ class _CaptureScreenState extends State<CaptureScreen>
     if (_busy || !_ready || _attempt != null || !widget.library.ready) {
       return;
     }
-    final community = Community.current;
-    if (community != null && !await community.accept(context)) return;
+    if (!await ensureGuidelinesAccepted(context)) return;
     if (!mounted) return;
     setState(() {
       _error = null;

@@ -1,29 +1,25 @@
-import '../community/community.dart';
-
 import 'dart:async';
 import 'dart:io';
-
-import '../community/reports.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../captures/capture_files.dart';
+import '../captures/capture_record.dart';
+import '../captures/capture_upload.dart';
+import '../captures/upload_status_card.dart';
+import '../community/community_scope.dart';
+import '../community/reports.dart';
 import 'fullscreen_photo_viewer.dart';
+import 'masked_alignment_blend.dart';
 import 'observation_screen.dart';
+import 'photo_backdrop.dart';
 import 'published_observation.dart';
 import 'shared_spot.dart';
 import 'shared_spots.dart';
 import 'spot_load_message.dart';
 import 'stabilisation_status.dart';
 import 'timeline_photographs.dart';
-
-import 'masked_alignment_blend.dart';
-import 'photo_backdrop.dart';
-import '../captures/capture_files.dart';
-import '../captures/capture_record.dart';
-import '../captures/capture_upload.dart';
-import '../captures/upload_status_card.dart';
 
 part 'spot_photo_timeline_layout.dart';
 
@@ -178,7 +174,9 @@ class _ScopedPhotoTimeline extends StatefulWidget {
 
 class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
   bool _hidden(String id, String? author) =>
-      Community.current?.hidden(widget.selected.project, id, author) ?? false;
+      CommunityScope.maybeOf(context)?.community
+          .hidden(widget.selected.project, id, author) ??
+      false;
   bool get _referenceHidden => _hidden(
     widget.selected.spot.observationId,
     widget.selected.spot.contributorId,
@@ -272,8 +270,28 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
 
   int get _earlier => _value.floor();
   int get _later => _value.ceil();
+  String _frameKey(PublishedObservation row) =>
+      '${row.observationId}|${row.image.checksum}|${row.contributorId}|'
+      '${_status.forObservation(row.observationId, _effectiveMethod)?.checksum}';
+
   String get _wantedPair =>
-      '${_rows[_earlier].observationId}|${_rows[_later].observationId}|$_effectiveMethod|${_status.forObservation(_rows[_earlier].observationId, _effectiveMethod)?.checksum}|${_status.forObservation(_rows[_later].observationId, _effectiveMethod)?.checksum}';
+      '${_frameKey(_rows[_earlier])}|${_frameKey(_rows[_later])}|$_effectiveMethod';
+
+  PublishedObservation? get _actionPhoto {
+    final photo = _shownEarlierRow;
+    if (photo == null ||
+        _rows.isEmpty ||
+        _refreshing ||
+        _navigationBlocked ||
+        _imageError != null ||
+        _shownPair != _wantedPair ||
+        _earlier != _later ||
+        _localCapture(photo) != null ||
+        _hidden(photo.observationId, photo.contributorId)) {
+      return null;
+    }
+    return photo;
+  }
 
   @override
   void initState() {
@@ -627,7 +645,7 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
             }),
           );
           if (!mounted) return;
-          if (key != _wantedPair) continue;
+          if (_rows.isEmpty || key != _wantedPair) continue;
           setState(() {
             _releaseFrames();
             _frames.addAll(loaded);
@@ -644,7 +662,7 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
           return;
         } catch (error) {
           if (!mounted) return;
-          if (key != _wantedPair) continue;
+          if (_rows.isEmpty || key != _wantedPair) continue;
           setState(
             () => _imageError = spotLoadMessage(
               error,
@@ -768,7 +786,12 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
                 ],
               ),
             ),
-          if (_reference != null && Community.current != null)
+          if (_reference != null &&
+              !_referenceHidden &&
+              !_refreshing &&
+              !widget.referenceLoading &&
+              widget.referenceError == null &&
+              CommunityScope.maybeOf(context) != null)
             Align(
               alignment: Alignment.centerRight,
               child: PhotoMenu(

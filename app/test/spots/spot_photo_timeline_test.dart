@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:rewilding_app/projects/project.dart';
+import 'package:rewilding_app/projects/project_store.dart';
+import 'package:rewilding_app/community/community.dart';
+import 'package:rewilding_app/community/community_scope.dart';
+import 'package:rewilding_app/community/reports.dart';
 import 'package:rewilding_app/captures/capture_library.dart';
 import 'package:rewilding_app/captures/capture_repository.dart';
 import 'package:rewilding_app/captures/capture_store.dart';
@@ -278,6 +282,79 @@ void main() {
       .widget<Semantics>(find.byKey(const ValueKey('timeline-dates')))
       .properties
       .label!;
+
+  testWidgets('photo menu and delete target only a displayed single photo', (
+    tester,
+  ) async {
+    final store = await tester.runAsync(
+      () => ProjectStore.open(databaseFactoryFfi, inMemoryDatabasePath),
+    );
+    addTearDown(() => store!.database.close());
+    final community = await tester.runAsync(
+      () => Community.open(store!.database),
+    );
+    final menu = find.byType(PhotoMenu);
+    final deleted = <String>[];
+    await tester.pumpWidget(
+      CommunityScope(
+        community: community!,
+        spots: shared,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SpotPhotoTimeline(
+                library: shared,
+                selected: selected,
+                onDeletePhoto: (row) => deleted.add(row.observationId),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await waitForNavigationReady(tester);
+    final delete = find.byTooltip('Delete this photo');
+    expect(delete, findsNothing);
+    await waitFor(tester, menu);
+    expect(tester.widget<PhotoMenu>(menu).id, selected.spot.observationId);
+    await removeCachedRepeat(tester);
+    final gate = api.imageGates[repeatId] = Completer<List<int>>();
+    void select(double index) =>
+        tester.widget<Slider>(find.byType(Slider)).onChanged!(index);
+    select(1);
+    await tester.pump();
+    expect(delete, findsNothing);
+    expect(menu, findsNothing);
+    gate.complete(api.bytes);
+    await waitFor(tester, delete);
+    final action = tester
+        .widget<IconButton>(find.byKey(const ValueKey('delete-spot-photo')))
+        .onPressed!;
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    select(2);
+    action();
+    expect(deleted, [repeatId]);
+    select(1.5);
+    await tester.pump();
+    expect(delete, findsNothing);
+    await waitFor(tester, find.byKey(const ValueKey('timeline-blend')));
+    expect(delete, findsNothing);
+    expect(menu, findsNothing);
+    select(2);
+    await waitFor(tester, delete);
+    tester
+        .widget<IconButton>(find.byKey(const ValueKey('delete-spot-photo')))
+        .onPressed!();
+    expect(deleted, [repeatId, thirdId]);
+    expect(tester.widget<PhotoMenu>(menu).id, thirdId);
+    await removeCachedRepeat(tester);
+    api.failedImageIds.add(repeatId);
+    select(1);
+    await waitFor(tester, find.text('Retry photographs'));
+    expect(menu, findsNothing);
+    expect(delete, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   test('ready-only rows keep the reference and ready repeats', () {
     final status = StabilisationStatus(

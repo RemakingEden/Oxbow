@@ -1,3 +1,6 @@
+const contributorBlockedMessage =
+    'This project does not allow uploads from this installation. Contact the project administrator.';
+
 enum UploadState { pending, uploading, uploaded, failed }
 
 enum UploadFailureKind {
@@ -17,6 +20,7 @@ enum UploadFailureKind {
   quota,
   cooldown,
   flagged,
+  contributorBlocked,
 }
 
 class CaptureUploadFailure implements Exception {
@@ -39,6 +43,7 @@ class CaptureUploadFailure implements Exception {
     UploadFailureKind.spotRemoved => 'This spot is being deleted. This photo remains on your phone and cannot be uploaded.',
     UploadFailureKind.quota => 'This project has reached its daily photo limit. Your original is safe on this phone. Retry after the limit resets.',
     UploadFailureKind.cooldown => 'This spot needs a little more time before another photo can be added. Your photo is saved on this phone; try again later.',
+    UploadFailureKind.contributorBlocked => contributorBlockedMessage,
     UploadFailureKind.flagged => 'This photo was flagged as potentially explicit and was not uploaded. Please take another photo.',
     UploadFailureKind.unsupported =>
       'This project backend needs an update to accept photo uploads.',

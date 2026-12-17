@@ -42,6 +42,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
   String? _error;
   ReviewStatus? _status;
   bool _checkUnavailable = false;
+  ContributorBlockedFailure? _restriction;
 
   CaptureRecord get _record => widget.record;
   File get _photo =>
@@ -77,6 +78,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
     setState(() {
       _checking = true;
       _checkUnavailable = false;
+      _restriction = null;
     });
     final api = widget.library.reviewApi!;
     try {
@@ -98,6 +100,15 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
         await Future<void>.delayed(const Duration(seconds: 2));
         if (!mounted) return;
         status = await api.status(_record.intent!);
+      }
+    } on ContributorBlockedFailure catch (failure) {
+      if (mounted) {
+        setState(() {
+          _restriction = failure;
+          _checkUnavailable = true;
+          _moderationPassed = false;
+          _canConfirm = false;
+        });
       }
     } on PhotoFlaggedFailure {
       try {
@@ -134,6 +145,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
   String _methodName(String method) => method.replaceAll('_', ' ');
 
   String _checkMessage() {
+    if (_restriction case final failure?) return failure.message;
     if (_flagged) {
       return 'This photo was flagged as potentially explicit and cannot be uploaded. Please take another photo.';
     }

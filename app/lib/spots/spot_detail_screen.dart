@@ -1,7 +1,5 @@
-import '../community/community.dart';
-
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -10,20 +8,20 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../access/administrator_secrets.dart';
 import '../access/project_access_api.dart';
-import 'spot_description.dart';
-import 'spot_description_editor.dart';
-
-import 'shared_spot.dart';
-import 'shared_spots.dart';
-import 'spot_photo_timeline.dart';
-import 'spot_load_message.dart';
-import 'removed_spot.dart';
-import 'published_observation.dart';
 import '../captures/capture_library.dart';
-import '../captures/capture_screen.dart';
 import '../captures/capture_record.dart';
+import '../captures/capture_screen.dart';
 import '../captures/capture_upload.dart';
 import '../captures/repeat_capture.dart';
+import '../community/community_scope.dart';
+import 'published_observation.dart';
+import 'removed_spot.dart';
+import 'shared_spot.dart';
+import 'shared_spots.dart';
+import 'spot_description.dart';
+import 'spot_description_editor.dart';
+import 'spot_load_message.dart';
+import 'spot_photo_timeline.dart';
 
 class SpotDetailScreen extends StatefulWidget {
   const SpotDetailScreen({
@@ -299,7 +297,7 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
   Future<void> _takeAnotherPhoto() async {
     final captures = widget.captureLibrary;
     final file = _reference;
-    if (Community.current?.hidden(
+    if (CommunityScope.maybeOf(context)?.community.hidden(
           widget.selected.project,
           widget.selected.spot.observationId,
           widget.selected.spot.contributorId,

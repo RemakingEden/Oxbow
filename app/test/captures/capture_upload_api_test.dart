@@ -115,6 +115,7 @@ void main() {
     };
     client = TrackedClient(respond);
     api = CaptureUploadApi(
+      contributorToken: (project) => 'token-${project.installationId}',
       createClient: () => client,
       secrets: secrets,
       allowLocalHttp: false,
@@ -135,6 +136,10 @@ void main() {
     expect(
       put.url.toString(),
       'https://meadow.example/api/v1/spots/${record.intent!.spotId}',
+    );
+    expect(
+      put.headers['x-oxbow-contributor'],
+      'token-${record.intent!.projectId}',
     );
     expect(put.headers['x-rewilding-installation'], record.intent!.projectId);
     final content = latin1.decode(put.bodyBytes);
@@ -204,6 +209,7 @@ void main() {
     expect(calls.map((call) => call.method), ['GET', 'POST']);
     final post = calls.last;
     expect(post.url.path, '/api/v1/staged-photos/${capture.reviewId}/confirm');
+    expect(post.headers['x-oxbow-contributor'], 'token-${capture.projectId}');
     expect(post.headers.containsKey('authorization'), false);
     expect(post.body, contains('"spotId":"${capture.spotId}"'));
     expect(post.bodyBytes, isNot(containsAllInOrder(bytes)));
@@ -331,6 +337,35 @@ void main() {
     expect(calls.length, 1);
     expect(calls.single.headers.containsKey('authorization'), isFalse);
   });
+  test(
+    'blocked uploads explain the project restriction and keep the original',
+    () async {
+      client = TrackedClient((request) async {
+        if (request.method == 'GET') {
+          return http.Response(jsonEncode(discovery), 200);
+        }
+        return http.Response(jsonEncode({'code': 'contributor_blocked'}), 403);
+      });
+      api = CaptureUploadApi(
+        createClient: () => client,
+        secrets: secrets,
+        allowLocalHttp: false,
+      );
+      await expectLater(
+        api.upload(record, files),
+        throwsA(
+          isA<CaptureUploadFailure>()
+              .having(
+                (error) => error.message,
+                'message',
+                contains('project does not allow uploads'),
+              )
+              .having((error) => error.retryable, 'retryable', false),
+        ),
+      );
+      expect(await files.file(record.relativePath!).readAsBytes(), bytes);
+    },
+  );
   test(
     'daily upload limit is shown as retryable while preserving the original',
     () async {
