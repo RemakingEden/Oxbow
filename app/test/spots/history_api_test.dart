@@ -12,6 +12,42 @@ import 'fixtures.dart';
 import 'history_fixtures.dart';
 
 void main() {
+  test('contributor hashes round trip and malformed values fail safely', () {
+    final hash = 'ab' * 32;
+    expect(PublishedSpot.fromJson(summary()).contributorId, isNull);
+    expect(PublishedObservation.fromJson(observation()).contributorId, isNull);
+    expect(
+      PublishedSpot.fromJson({...summary(), 'contributorId': hash})
+          .toJson()['contributorId'],
+      hash,
+    );
+    expect(
+      PublishedObservation.fromJson({...observation(), 'contributorId': hash})
+          .toJson()['contributorId'],
+      hash,
+    );
+    final malformed = throwsA(
+      isA<SpotReadFailure>().having(
+        (error) => error.kind,
+        'kind',
+        SpotFailureKind.malformed,
+      ),
+    );
+    for (final value in [12, '', 'a' * 63, 'a' * 65, 'z' * 64]) {
+      expect(
+        () => PublishedSpot.fromJson({...summary(), 'contributorId': value}),
+        malformed,
+      );
+      expect(
+        () => PublishedObservation.fromJson({
+          ...observation(),
+          'contributorId': value,
+        }),
+        malformed,
+      );
+    }
+  });
+
   late SpotApi api;
   late List<Map<String, dynamic>> pages;
   late List<http.Request> calls;

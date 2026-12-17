@@ -47,6 +47,14 @@ bool validSpotTimestamp(Object? value) {
       date.toUtc().toIso8601String().substring(0, 19) == value.substring(0, 19);
 }
 
+String? readContributorId(Object? value) {
+  if (value == null) return null;
+  if (value is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(value)) {
+    throw const SpotReadFailure(SpotFailureKind.malformed);
+  }
+  return value;
+}
+
 class PublishedSpot {
   const PublishedSpot._({
     required this.spotId,
@@ -105,7 +113,7 @@ class PublishedSpot {
     return PublishedSpot._(
       spotId: spotId,
       observationId: observationId,
-      contributorId: json['contributorId'] as String?,
+      contributorId: readContributorId(json['contributorId']),
       name: name,
       latitude: latitude.toDouble(),
       longitude: longitude.toDouble(),

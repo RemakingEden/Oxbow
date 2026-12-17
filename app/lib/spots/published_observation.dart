@@ -51,7 +51,7 @@ class PublishedObservation {
       json['capturedAt'] as String,
       json['receivedAt'] as String,
       ImageFacts.fromJson(image),
-      json['contributorId'] as String?,
+      readContributorId(json['contributorId']),
     );
   }
   Map<String, Object> toJson() => {
