@@ -1,3 +1,4 @@
+import { contributor, ContributorFailure } from "../moderation/contributor.js";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
@@ -9,6 +10,7 @@ import {
   requireProjectAccess,
   requireAdministrator,
   resolveAccess,
+  resolveCaptureAccess,
 } from "../access/access.js";
 import type { PhotoStorage } from "./photo_storage.js";
 import { DisplayImages } from "./display_images.js";
@@ -41,6 +43,10 @@ function fastifyErrorCode(error: unknown): string | undefined {
 }
 
 function failure(reply: FastifyReply, error: unknown) {
+  if (error instanceof ContributorFailure)
+    return reply
+      .code(error.statusCode)
+      .send({ code: error.code, error: error.message });
   if (error instanceof PhotoFlagged)
     return reply
       .code(422)
@@ -232,6 +238,7 @@ export function registerSpots(
       try {
         const access = await resolveAccess(request, reply, pool, config);
         if (!access) return reply;
+        const author = await contributor(request, pool);
         const { metadata, bytes } = await readCapture(request, false, (value) =>
           reserve(
             request.params.spotId,
@@ -250,14 +257,19 @@ export function registerSpots(
           );
           if (!complete.rowCount) await moderation.check(bytes);
         }
-        return await storage.save(request.params.spotId, metadata, bytes, () =>
-          reserve(
-            request.params.spotId,
-            metadata,
-            undefined,
-            true,
-            access.isAdministrator,
-          ),
+        return await storage.save(
+          request.params.spotId,
+          metadata,
+          bytes,
+          () =>
+            reserve(
+              request.params.spotId,
+              metadata,
+              undefined,
+              true,
+              access.isAdministrator,
+            ),
+          author,
         );
       } catch (error) {
         return failure(reply, error);
@@ -271,6 +283,7 @@ export function registerSpots(
       try {
         const access = await resolveAccess(request, reply, pool, config);
         if (!access) return reply;
+        const author = await contributor(request, pool);
         const { metadata, bytes } = await readCapture(request, true, (value) =>
           reserve(
             request.params.spotId,
@@ -303,6 +316,7 @@ export function registerSpots(
               true,
               access.isAdministrator,
             ),
+          author,
         );
       } catch (error) {
         return failure(reply, error);
@@ -446,19 +460,14 @@ export function registerSpots(
   );
   app.get<{ Params: { spotId: string } }>(
     "/api/v1/spots/:spotId/capture-availability",
-    { onRequest: requireProjectAccess(pool, config) },
     async (request, reply) => {
       try {
-        const access = await resolveAccess(request, reply, pool, config);
+        const access = await resolveCaptureAccess(request, reply, pool, config);
         if (!access) return reply;
-        return reply
-          .header("Cache-Control", "no-store")
-          .send(
-            await storage.captureAvailability(
-              request.params.spotId,
-              access.isAdministrator,
-            ),
-          );
+        return await storage.captureAvailability(
+          request.params.spotId,
+          access.isAdministrator,
+        );
       } catch (error) {
         return failure(reply, error);
       }

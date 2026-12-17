@@ -22,6 +22,20 @@ The project backend must include the public browser-read CORS support in this re
 
 ## Host it on your own domain
 
+The repository's GitHub Pages workflow publishes these static viewer files
+when web code reaches `main`. A maintainer can also rerun it manually from
+**Actions → Publish website → Run workflow** on `main`. The site's custom
+domain can be `oxbowapp.io`; the viewer's
+no-query URL shows its project URL welcome screen. Configure the custom
+domain in the repository's **Settings → Pages** before changing DNS. For an
+apex domain, GitHub Pages requires A records pointing to
+`185.199.108.153`, `185.199.109.153`, `185.199.110.153`, and
+`185.199.111.153`. Point `www` directly to `RemakingEden.github.io` with a
+CNAME record if both addresses should work. Leave MX and TXT records for
+email unchanged. Once DNS resolves, enable **Enforce HTTPS** in Pages settings.
+The [GitHub Pages domain guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site)
+has the current record values and troubleshooting steps.
+
 Build and serve the image with Docker Compose or copy `index.html`, `styles.css`, `oxbow-mark.png`, and the `.mjs` files to any static host. For a Docker deployment:
 
 1. Choose a domain such as `viewer.example.org` and point its DNS A record at your server's public IP. Allow inbound ports 80 and 443.
@@ -38,7 +52,7 @@ Build and serve the image with Docker Compose or copy `index.html`, `styles.css`
 
 Replace the example domain with yours. Set `WEB_BIND=0.0.0.0:8080` only when that port should be reachable directly. The supplied Caddyfile inside the image serves static files and sets security headers; use equivalent headers on another static host. Keep `Referrer-Policy: strict-origin-when-cross-origin` or another policy that lets the browser send a valid Referer to map tile providers. [OpenStreetMap's tile policy](https://operations.osmfoundation.org/policies/tiles/) requires this for websites. The viewer's domain can change without changing the project backend; update printed QR links if the viewer's domain changes.
 
-Edit [`config.mjs`](config.mjs) to change or hide the **Get the app** link, which opens the repository README by default. The website uses pinned Leaflet 1.9.4 files from jsDelivr for the map, and each project supplies its own HTTPS map tile URL. A host needs outbound browser access to both; hosting the site does not proxy photos or tiles.
+Edit [`config.mjs`](config.mjs) to change or hide the **Get the app** link. It points to Oxbow's Google Play listing by default; that address becomes available when the listing is published. The website uses pinned Leaflet 1.9.4 files from jsDelivr for the map, and each project supplies its own HTTPS map tile URL. A host needs outbound browser access to both; hosting the site does not proxy photos or tiles.
 
 To generate a QR, encode the full website URL with `projectUrl` set to the project's public HTTPS base URL and `spotId` set to a published spot's UUID. Both parameter values must be URL encoded. Keep administrator secrets out of QR links. Printed QRs are specific to the project address in their query string; if that address changes, update the QR or keep an HTTPS redirect at the old address.
 

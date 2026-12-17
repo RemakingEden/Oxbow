@@ -59,7 +59,7 @@ class CaptureProjectScreen extends StatelessWidget {
               ),
               if (creationAccess.hasReadError)
                 const Text(
-                  'Could not read saved administrator access. Check access in Projects.',
+                  'Could not read saved administrator access. Open Project settings.',
                 ),
               for (final project in creationAccess.projects)
                 Card(

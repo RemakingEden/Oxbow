@@ -14,7 +14,11 @@ class CaptureFailure implements Exception {
 
 String captureId() {
   final random = Random.secure();
-  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  return uuidV4FromBytes(List<int>.generate(16, (_) => random.nextInt(256)));
+}
+
+String uuidV4FromBytes(List<int> randomBytes) {
+  final bytes = randomBytes.sublist(0, 16);
   bytes[6] = (bytes[6] & 15) | 64;
   bytes[8] = (bytes[8] & 63) | 128;
   final hex = bytes

@@ -534,7 +534,7 @@ class _ProjectMapState extends State<ProjectMap> {
               TileLayer(
                 key: ValueKey(revision),
                 urlTemplate: widget.configuration.tileUrl,
-                userAgentPackageName: 'org.rewilding.rewilding_app',
+                userAgentPackageName: 'com.oxbowapp.oxbow',
                 panBuffer: 0,
                 maxNativeZoom: 19,
                 tileProvider: _provider,

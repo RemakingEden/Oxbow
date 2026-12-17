@@ -318,7 +318,7 @@ test("migration upgrades an existing installation without changing its identity"
   const f = await fixture();
   try {
     await f.pool.query(
-      "DROP TABLE purged_observations; DROP TABLE purged_spots; DROP TABLE upload_reservations; DROP TABLE review_methods; DROP TABLE review_stages; DROP TABLE stabilisation_work; DROP TABLE observations; DROP TABLE spot_baselines; DELETE FROM schema_migrations WHERE version >= 2",
+      "DROP TABLE photo_reports; DROP TABLE blocked_contributors; DROP TABLE purged_observations; DROP TABLE purged_spots; DROP TABLE upload_reservations; DROP TABLE review_methods; DROP TABLE review_stages; DROP TABLE stabilisation_work; DROP TABLE observations; DROP TABLE spot_baselines; DELETE FROM schema_migrations WHERE version >= 2",
     );
     await migrate(f.pool);
     await migrate(f.pool);
@@ -332,7 +332,7 @@ test("migration upgrades an existing installation without changing its identity"
           "SELECT version FROM schema_migrations ORDER BY version",
         )
       ).rows.map((r) => r.version),
-      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
     );
     assert.equal(
       (await f.pool.query("SELECT count(*) FROM spot_baselines")).rows[0].count,

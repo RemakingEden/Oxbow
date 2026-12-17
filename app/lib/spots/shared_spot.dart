@@ -2,6 +2,7 @@ import 'package:crypto/crypto.dart';
 
 import '../api_contract_limits.dart';
 import '../captures/capture_record.dart';
+import '../captures/capture_upload.dart';
 import '../projects/project.dart';
 
 enum SpotFailureKind {
@@ -13,6 +14,7 @@ enum SpotFailureKind {
   cancelled,
   conflict,
   access,
+  contributorBlocked,
   expired,
 }
 
@@ -29,6 +31,7 @@ class SpotReadFailure implements Exception {
     SpotFailureKind.cancelled => 'Spot request interrupted. Retry when ready.',
     SpotFailureKind.conflict =>
       'This description changed elsewhere. Reopen it before saving.',
+    SpotFailureKind.contributorBlocked => contributorBlockedMessage,
     SpotFailureKind.access =>
       'Administrator access is no longer valid. Check Projects and try again.',
     SpotFailureKind.expired => 'This spot can no longer be restored. Refresh the project to see its current state.',
@@ -47,10 +50,19 @@ bool validSpotTimestamp(Object? value) {
       date.toUtc().toIso8601String().substring(0, 19) == value.substring(0, 19);
 }
 
+String? readContributorId(Object? value) {
+  if (value == null) return null;
+  if (value is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(value)) {
+    throw const SpotReadFailure(SpotFailureKind.malformed);
+  }
+  return value;
+}
+
 class PublishedSpot {
   const PublishedSpot._({
     required this.spotId,
     required this.observationId,
+    this.contributorId,
     required this.name,
     required this.latitude,
     required this.longitude,
@@ -58,6 +70,7 @@ class PublishedSpot {
     required this.image,
   });
   final String spotId;
+  final String? contributorId;
   final String observationId;
   final String name;
   final String capturedAt;
@@ -103,6 +116,7 @@ class PublishedSpot {
     return PublishedSpot._(
       spotId: spotId,
       observationId: observationId,
+      contributorId: readContributorId(json['contributorId']),
       name: name,
       latitude: latitude.toDouble(),
       longitude: longitude.toDouble(),
@@ -117,6 +131,7 @@ class PublishedSpot {
     'position': {'latitude': latitude, 'longitude': longitude},
     'capturedAt': capturedAt,
     'image': image.toJson(),
+    'contributorId': ?contributorId,
   };
 }
 

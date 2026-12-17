@@ -176,6 +176,7 @@ export class ReviewStore {
     photos: PhotoStorage,
     storage: SpotStorage,
     isAdministrator = false,
+    author: string | null = null,
   ): Promise<Receipt> {
     const previous = this.promotionTail;
     let release: () => void = () => {};
@@ -195,6 +196,7 @@ export class ReviewStore {
         photos,
         storage,
         isAdministrator,
+        author,
       );
     } finally {
       release();
@@ -210,6 +212,7 @@ export class ReviewStore {
     photos: PhotoStorage,
     storage: SpotStorage,
     isAdministrator: boolean,
+    author: string | null,
   ): Promise<Receipt> {
     if (!validId(id) || !validId(spotId))
       throw new StorageFailure(400, "Invalid review identifier");
@@ -331,6 +334,7 @@ export class ReviewStore {
           repeat,
           outcomes,
           isAdministrator,
+          author,
         );
         await client.query(
           "UPDATE review_stages SET state='promoted', promoted_receipt=$2, expires_at=clock_timestamp()+interval '24 hours' WHERE review_id=$1",

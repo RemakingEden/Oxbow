@@ -1,3 +1,4 @@
+import { contributor, ContributorFailure } from "../moderation/contributor.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import type { Config } from "../config.js";
@@ -114,6 +115,10 @@ async function readStage(
 }
 
 function failure(reply: FastifyReply, error: unknown) {
+  if (error instanceof ContributorFailure)
+    return reply
+      .code(error.statusCode)
+      .send({ code: error.code, error: error.message });
   if (error instanceof PhotoFlagged)
     return reply
       .code(422)
@@ -173,6 +178,7 @@ export function registerReviewRoutes(
       try {
         const access = await resolveAccess(request, reply, pool, config);
         if (!access) return reply;
+        await contributor(request, pool);
         const { metadata, bytes } = await readStage(request, async (value) => {
           if (!validId(request.params.uuid))
             throw new StorageFailure(400, "Invalid review identifier");
@@ -287,6 +293,7 @@ export function registerReviewRoutes(
           throw new StorageFailure(400, "Invalid review confirmation");
         const access = await resolveAccess(request, reply, pool, config);
         if (!access) return reply;
+        const author = await contributor(request, pool);
         if (
           !access.isAdministrator &&
           moderation &&
@@ -333,6 +340,7 @@ export function registerReviewRoutes(
           photos,
           storage,
           access.isAdministrator,
+          author,
         );
       } catch (error) {
         return failure(reply, error);

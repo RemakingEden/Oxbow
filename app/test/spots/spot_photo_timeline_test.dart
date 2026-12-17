@@ -6,6 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:rewilding_app/projects/project.dart';
+import 'package:rewilding_app/projects/project_store.dart';
+import 'package:rewilding_app/community/community.dart';
+import 'package:rewilding_app/community/community_scope.dart';
+import 'package:rewilding_app/community/reports.dart';
 import 'package:rewilding_app/captures/capture_library.dart';
 import 'package:rewilding_app/captures/capture_repository.dart';
 import 'package:rewilding_app/captures/capture_store.dart';
@@ -25,6 +29,29 @@ import 'package:rewilding_app/spots/stabilisation_status.dart';
 import '../captures/capture_screen_test.dart' show waitFor;
 import 'fixtures.dart';
 import 'history_fixtures.dart';
+
+// Keep disk work in the setup zone so it can finish during teardown,
+// after the widget test stops pumping its fake clock.
+class _TimelineSpots extends SharedSpots {
+  _TimelineSpots({
+    required super.openCache,
+    required super.api,
+    required super.prewarmReferences,
+  });
+  final _ioZone = Zone.current;
+
+  @override
+  Future<File> reference(ScopedSpot selected) {
+    // Forward errors in the caller's zone, where the widget handles them.
+    final result = Completer<File>();
+    _ioZone.run(
+      () => super
+          .reference(selected)
+          .then(result.complete, onError: result.completeError),
+    );
+    return result.future;
+  }
+}
 
 class TimelineApi implements SpotApi {
   @override
@@ -162,7 +189,11 @@ void main() {
       '${root.path}/spots.sqlite',
       Directory('${root.path}/originals'),
     );
-    shared = SharedSpots(openCache: () async => cache, api: api);
+    shared = _TimelineSpots(
+      openCache: () async => cache,
+      api: api,
+      prewarmReferences: false,
+    );
     await shared.updateProjects([meadow]);
     selected = shared.spots.single;
   });
@@ -274,6 +305,163 @@ void main() {
       .widget<Semantics>(find.byKey(const ValueKey('timeline-dates')))
       .properties
       .label!;
+
+  Future<void> mountCommunity(
+    WidgetTester tester, {
+    List<String>? deleted,
+  }) async {
+    final store = await tester.runAsync(
+      () => ProjectStore.open(databaseFactoryFfi, inMemoryDatabasePath),
+    );
+    addTearDown(() => store!.database.close());
+    final community = await tester.runAsync(
+      () => Community.open(store!.database),
+    );
+
+    await tester.pumpWidget(
+      CommunityScope(
+        community: community!,
+        spots: shared,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SpotPhotoTimeline(
+                library: shared,
+                selected: selected,
+                onDeletePhoto: (row) => deleted?.add(row.observationId),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await waitForNavigationReady(tester);
+  }
+
+  testWidgets(
+    'hiding a user filters matching photos and hiding the last one clears the slider',
+    (tester) async {
+      for (final index in [1, 2]) {
+        api.rows[index] = PublishedObservation.fromJson({
+          ...api.rows[index].toJson(),
+          'contributorId': 'a' * 64,
+        });
+      }
+      await mountCommunity(tester);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(0.75);
+      await waitFor(tester, find.byKey(const ValueKey('timeline-blend')));
+      await tester.tap(find.byTooltip('Photo options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide user'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide'));
+      await waitFor(tester, find.text('User hidden.'));
+      await waitFor(tester, find.byType(PhotoMenu));
+      expect(tester.widget<PhotoMenu>(find.byType(PhotoMenu)).id, referenceId);
+      expect(find.text('1 of 1 photos'), findsOneWidget);
+      await tester.tap(find.byTooltip('Photo options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide photo'));
+      await waitFor(tester, find.text('No visible photos'));
+      expect(find.byType(Slider), findsNothing);
+      expect(find.byType(PhotoMenu), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('menu follows the dominant photo but delete excludes blends', (
+    tester,
+  ) async {
+    final menu = find.byType(PhotoMenu);
+    final deleted = <String>[];
+    await mountCommunity(tester, deleted: deleted);
+    final delete = find.byTooltip('Delete this photo');
+    expect(delete, findsNothing);
+    await waitFor(tester, menu);
+    expect(tester.widget<PhotoMenu>(menu).id, selected.spot.observationId);
+    final dots = find.byIcon(Icons.more_vert);
+    final position = tester.getCenter(dots);
+    await removeCachedRepeat(tester);
+    final gate = api.imageGates[repeatId] = Completer<List<int>>();
+    void select(double index) =>
+        tester.widget<Slider>(find.byType(Slider)).onChanged!(index);
+    select(1);
+    await tester.pump();
+    expect(delete, findsNothing);
+    expect(tester.getCenter(dots), position);
+    await tester.tap(dots);
+    await tester.pump();
+    expect(find.text('Report photo'), findsNothing);
+    gate.complete(api.bytes);
+    await waitFor(tester, delete);
+    expect(tester.getCenter(dots), position);
+    final action = tester
+        .widget<IconButton>(find.byKey(const ValueKey('delete-spot-photo')))
+        .onPressed!;
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    select(2);
+    action();
+    expect(deleted, [repeatId]);
+    select(1.5);
+    await tester.pump();
+    expect(delete, findsNothing);
+    await waitFor(tester, find.byKey(const ValueKey('timeline-blend')));
+    expect(delete, findsNothing);
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    expect(find.text('2 of 3 photos'), findsOneWidget);
+    expect(tester.getCenter(dots), position);
+    select(1.51);
+    await tester.pump();
+    expect(tester.widget<PhotoMenu>(menu).id, thirdId);
+    expect(delete, findsNothing);
+    expect(find.text('3 of 3 photos'), findsOneWidget);
+    select(1.49);
+    await tester.pump();
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    await tester.tap(find.byKey(const ValueKey('timeline-open-fullscreen')));
+    await tester.pumpAndSettle();
+    await waitFor(tester, menu);
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    tester
+        .widget<Slider>(find.byKey(const ValueKey('fullscreen-photo-slider')))
+        .onChanged!(1.75);
+    await tester.pump();
+    expect(tester.widget<PhotoMenu>(menu).id, thirdId);
+    await tester.tap(find.byTooltip('Close fullscreen'));
+    await tester.pumpAndSettle();
+    select(2);
+    await waitFor(tester, delete);
+    tester
+        .widget<IconButton>(find.byKey(const ValueKey('delete-spot-photo')))
+        .onPressed!();
+    expect(deleted, [repeatId, thirdId]);
+    expect(tester.widget<PhotoMenu>(menu).id, thirdId);
+    await tester.tap(find.byKey(const ValueKey('timeline-open-fullscreen')));
+    await tester.pumpAndSettle();
+    await waitFor(tester, menu);
+    await tester.tap(find.byTooltip('Photo options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide photo'));
+    await waitFor(tester, find.text('Photo hidden.'));
+    await waitFor(tester, menu);
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await waitFor(tester, menu);
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    expect(find.text('2 of 2 photos'), findsOneWidget);
+    expect(tester.widget<Slider>(find.byType(Slider)).max, 1);
+    select(0);
+    await tester.pump();
+    await waitFor(tester, menu);
+    await removeCachedRepeat(tester);
+    api.failedImageIds.add(repeatId);
+    select(1);
+    await waitFor(tester, find.text('Retry photographs'));
+    expect(menu, findsNothing);
+    expect(delete, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   test('ready-only rows keep the reference and ready repeats', () {
     final status = StabilisationStatus(
@@ -1319,16 +1507,24 @@ void main() {
       await removeCachedRepeat(tester);
       final gate = Completer<List<int>>();
       api.imageGates[repeatId] = gate;
+      api.imageReads.clear();
       await tester.runAsync(() async {
         tester
             .widget<Slider>(find.byKey(const ValueKey('photo-timeline-slider')))
             .onChanged!(.5);
       });
+      await waitForPhotoRead(tester, repeatId);
       await tester.pumpWidget(const SizedBox());
       gate.complete(api.bytes);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
+      await tester.runAsync(() async {
+        for (var attempt = 0; attempt < 200; attempt++) {
+          if (await cache.cachedImage(selected.project, api.rows[1]) != null) {
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        fail('Pending image was not saved before test teardown');
+      });
       await tester.pump();
       expect(tester.takeException(), isNull);
     },

@@ -128,12 +128,17 @@ jobs:
           flutter analyze
           flutter test
           flutter build apk --release --split-per-abi --target-platform android-arm64
+          flutter build appbundle --release
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           test -n "$apksigner"
           "$apksigner" verify --verbose build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          mapfile -t bundles < <(find build/app/outputs/bundle/release -maxdepth 1 -name '*.aab')
+          test "${#bundles[@]}" -eq 1
+          jarsigner -verify "${bundles[0]}" | rg -q 'jar verified'
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$RUNNER_TEMP/oxbow-android-arm64.apk"
+          cp "${bundles[0]}" "$RUNNER_TEMP/oxbow-play.aab"
           cd "$RUNNER_TEMP"
-          sha256sum oxbow-android-arm64.apk > SHA256SUMS.txt
+          sha256sum oxbow-android-arm64.apk oxbow-play.aab > SHA256SUMS.txt
       - name: Publish GitHub release
         if: steps.prepare.outputs.skip != 'true'
         env:
@@ -147,6 +152,7 @@ jobs:
           fi
           gh release create "$tag" \
             "$RUNNER_TEMP/oxbow-android-arm64.apk" \
+            "$RUNNER_TEMP/oxbow-play.aab" \
             "$RUNNER_TEMP/SHA256SUMS.txt" \
             --verify-tag \
             --generate-notes \

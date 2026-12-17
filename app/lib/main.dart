@@ -8,6 +8,8 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import 'app_theme.dart';
+import 'community/community.dart';
+import 'community/community_scope.dart';
 import 'projects/project.dart';
 import 'projects/project_api.dart';
 import 'captures/capture_library.dart';
@@ -43,6 +45,7 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
   bool _linkScreenOpen = false;
   ProjectController? _controller;
   ProjectStore? _store;
+  Community? _community;
   ProjectAccessApi? _accessApi;
   final _administratorSecrets = SecureAdministratorSecrets.device();
   http.Client? _client;
@@ -58,7 +61,8 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
 
   bool _canSyncCapture(CaptureRecord record) {
     final intent = record.intent;
-    return intent != null &&
+    return _community?.guidelinesAccepted == true &&
+        intent != null &&
         !_sharedSpots.removedSpots.any(
           (removed) =>
               removed.spot.spotId == intent.spotId &&
@@ -127,16 +131,21 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
       },
     );
     WidgetsBinding.instance.addObserver(this);
-    _sharedSpots = SharedSpots.device(allowLocalHttp: _allowLocalHttp);
+    _sharedSpots = SharedSpots.device(
+      allowLocalHttp: _allowLocalHttp,
+      contributorToken: (project) => _community?.token(project),
+    );
     _sharedSpots.addListener(_removedSpotsChanged);
     _captures = CaptureLibrary.device(
       canSyncCapture: _canSyncCapture,
       reviewApi: CaptureReviewApi(
+        contributorToken: (project) => _community?.token(project),
         createClient: http.Client.new,
         allowLocalHttp: _allowLocalHttp,
         secrets: _administratorSecrets,
       ),
       uploadApi: CaptureUploadApi(
+        contributorToken: (project) => _community?.token(project),
         createClient: http.Client.new,
         secrets: _administratorSecrets,
         allowLocalHttp: _allowLocalHttp,
@@ -167,16 +176,22 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
       if (navigator == null) return;
       final link = _pendingLink!;
       _pendingLink = null;
+      final savedProject = _controller!.projects
+          .where((project) => project.baseUrl == link.projectUrl)
+          .firstOrNull;
+      if (link.spotId == null &&
+          savedProject != null &&
+          _controller!.isEnabled(savedProject)) {
+        navigator.popUntil((route) => route.isFirst);
+        return;
+      }
       _linkScreenOpen = true;
-      final autoOpen = _controller!.projects.any(
-        (project) => project.baseUrl == link.projectUrl,
-      );
       navigator
           .push<void>(
             MaterialPageRoute(
               builder: (_) => IncomingProjectScreen(
                 link: link,
-                autoOpen: autoOpen,
+                autoOpen: savedProject != null,
                 controller: _controller!,
                 sharedSpots: _sharedSpots,
                 accessApi: _accessApi!,
@@ -214,6 +229,15 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
       store = await ProjectStore.open(
         databaseFactory,
         path.join(await getDatabasesPath(), 'projects.sqlite'),
+      );
+      if (!mounted) {
+        await store.database.close();
+        return;
+      }
+      _community = await Community.open(
+        store.database,
+        captures: () => _captures.repository?.records ?? const [],
+        onGuidelinesAccepted: () => _captures.uploads?.sync(rescan: true),
       );
       if (!mounted) {
         await store.database.close();
@@ -268,6 +292,15 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => MaterialApp(
     navigatorKey: _navigatorKey,
+    builder: (context, navigator) {
+      final community = _community;
+      if (community == null) return navigator!;
+      return CommunityScope(
+        community: community,
+        spots: _sharedSpots,
+        child: navigator!,
+      );
+    },
     title: 'Oxbow',
     theme: buildAppTheme(),
     home: _controller != null

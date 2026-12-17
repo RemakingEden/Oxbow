@@ -1,3 +1,4 @@
+import { registerReports } from "./moderation/reports.js";
 import { registerSpots } from "./spots/routes.js";
 import {
   maxMetadataBytes,
@@ -41,6 +42,7 @@ export async function createApp(
     requestTimeout: requestTimeoutMilliseconds,
   });
   registerPublicBrowserReads(app);
+  registerReports(app, pool, config);
   registerDiscovery(app, pool, config);
   registerAccess(app, pool, config);
   registerSpots(

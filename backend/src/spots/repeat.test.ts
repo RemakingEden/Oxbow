@@ -26,9 +26,13 @@ function repeat(
   };
 }
 function multipart(metadata: unknown) {
+  const testContributor = randomUUID();
   const boundary = "repeat-test";
   return {
-    headers: { "content-type": "multipart/form-data; boundary=" + boundary },
+    headers: {
+      "x-oxbow-contributor": testContributor,
+      "content-type": "multipart/form-data; boundary=" + boundary,
+    },
     payload: Buffer.concat([
       Buffer.from(
         `--${boundary}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="repeat.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
@@ -444,7 +448,7 @@ test("migration copies existing baseline metadata/receipt without touching origi
       base = manifest();
     const first = await storage.save(spot, base, bytes);
     await f.pool.query(
-      "DROP TABLE purged_observations; DROP TABLE purged_spots; DROP TABLE upload_reservations; DROP TABLE review_methods; DROP TABLE review_stages; DROP TABLE stabilisation_work; DROP TABLE observations; ALTER TABLE spot_baselines DROP COLUMN removal_state, DROP COLUMN recycled_at, DROP COLUMN purge_after, DROP COLUMN description_markdown, DROP COLUMN description_revision; DELETE FROM schema_migrations WHERE version >= 3",
+      "DROP TABLE photo_reports; DROP TABLE blocked_contributors; DROP TABLE purged_observations; DROP TABLE purged_spots; DROP TABLE upload_reservations; DROP TABLE review_methods; DROP TABLE review_stages; DROP TABLE stabilisation_work; DROP TABLE observations; ALTER TABLE spot_baselines DROP COLUMN removal_state, DROP COLUMN recycled_at, DROP COLUMN purge_after, DROP COLUMN description_markdown, DROP COLUMN description_revision; DELETE FROM schema_migrations WHERE version >= 3",
     );
     await migrate(f.pool);
     assert.deepEqual(await storage.getSpot(spot), {

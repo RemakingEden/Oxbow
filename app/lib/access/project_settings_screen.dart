@@ -8,8 +8,8 @@ import 'administrator_secrets.dart';
 import 'project_access_api.dart';
 import 'project_access_panel.dart';
 
-class AdministratorScreen extends StatelessWidget {
-  const AdministratorScreen({
+class ProjectSettingsScreen extends StatelessWidget {
+  const ProjectSettingsScreen({
     super.key,
     required this.project,
     required this.api,
@@ -24,7 +24,7 @@ class AdministratorScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Administrator access')),
+    appBar: AppBar(title: const Text('Project settings')),
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(

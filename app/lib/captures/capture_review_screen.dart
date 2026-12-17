@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../spots/fullscreen_photo_viewer.dart';
+import 'capture_blocked_dialog.dart';
 import 'capture_library.dart';
 import 'capture_record.dart';
 import 'capture_review_api.dart';
@@ -42,6 +43,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
   String? _error;
   ReviewStatus? _status;
   bool _checkUnavailable = false;
+  bool _blocked = false;
 
   CaptureRecord get _record => widget.record;
   File get _photo =>
@@ -77,6 +79,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
     setState(() {
       _checking = true;
       _checkUnavailable = false;
+      _blocked = false;
     });
     final api = widget.library.reviewApi!;
     try {
@@ -98,6 +101,15 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
         await Future<void>.delayed(const Duration(seconds: 2));
         if (!mounted) return;
         status = await api.status(_record.intent!);
+      }
+    } on ContributorBlockedFailure {
+      if (mounted) {
+        setState(() {
+          _blocked = true;
+          _checkUnavailable = true;
+          _moderationPassed = false;
+          _canConfirm = false;
+        });
       }
     } on PhotoFlaggedFailure {
       try {
@@ -139,8 +151,8 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
     }
     if (!_moderationPassed) {
       return _checkUnavailable
-          ? 'The photo check is unavailable. Retry to continue.'
-          : 'Checking photo before upload…';
+          ? 'Could not send the photo to the project. Try again.'
+          : 'Sending a copy to the project…';
     }
     if (_record.intent?.reference == null) {
       return 'Your original is saved on this phone.';
@@ -269,6 +281,33 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_blocked) {
+      final intent = _record.intent!;
+      return Scaffold(
+        appBar: AppBar(title: const Text('Photos blocked for this project')),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              CaptureBlockedMessage(
+                intent.projectName,
+                intent.baseUrl,
+                intent.projectId,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Your photo is saved on this phone and has not been published.',
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final reference = _reference;
     final methods = _flagged
         ? <ReviewMethodResult>[]
@@ -364,7 +403,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
             if (_checkUnavailable && !_moderationPassed && !_flagged)
               TextButton(
                 onPressed: _checking ? null : _runChecks,
-                child: const Text('Retry photo check'),
+                child: const Text('Retry upload'),
               ),
             for (final method in methods)
               Padding(

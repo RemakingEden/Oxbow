@@ -146,7 +146,7 @@ project.example.org {
 
 Join `https://project.example.org` in Oxbow using **Projects → Join project**.
 To create spots while `ALLOW_VISITOR_SPOT_CREATION=false`, open that project's
-**Administrator access** screen and enter the `ADMIN_SECRET` from
+**Project settings** screen and enter the `ADMIN_SECRET` from
 `config/.env`.
 
 Keep the host `config/` folder, including its `.env` file.

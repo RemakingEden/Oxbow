@@ -23,6 +23,7 @@ paths:
         nudity before staging. A flagged photo is rejected without retaining bytes.
         Administrators may supply their authorization header to bypass this check.
       parameters:
+        - $ref: "#/components/parameters/Contributor"
         - $ref: "#/components/parameters/Installation"
         - in: path
           name: uuid
@@ -57,7 +58,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/ReviewStatus"
         "400":
-          description: Invalid UUIDv4, metadata, or multipart layout
+          description: Invalid UUIDv4, metadata, multipart layout or contributor token (code invalid_contributor_token for token errors)
+        "403":
+          description: Contributor blocked (code contributor_blocked)
         "404":
           description: Reference photograph does not belong to the spot
         "409":
@@ -137,6 +140,7 @@ paths:
         a published photograph. Visitor confirmation repeats the mandatory
         photo check; a flagged stage is canceled and its bytes removed.
       parameters:
+        - $ref: "#/components/parameters/Contributor"
         - $ref: "#/components/parameters/Installation"
         - in: path
           name: uuid
@@ -166,9 +170,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/UploadReceipt"
         "400":
-          description: Invalid identifier or confirmation metadata
+          description: Invalid identifier, confirmation metadata or contributor token (code invalid_contributor_token for token errors)
         "403":
-          description: New spot creation is not allowed
+          description: New spot creation is not allowed, or contributor blocked (code contributor_blocked)
         "404":
           description: Stage missing, canceled, or expired
         "409":
@@ -198,7 +202,9 @@ paths:
     get:
       operationId: checkProjectAccess
       summary: Resolve current visitor or administrator permissions
+      description: Include the contributor token to check for a block before creating a spot. Responses use Cache-Control no-store.
       parameters:
+        - $ref: "#/components/parameters/OptionalContributor"
         - in: header
           name: X-Rewilding-Installation
           required: true
@@ -226,9 +232,11 @@ paths:
                   canCreateSpots:
                     type: boolean
         "400":
-          description: Installation header is required
+          description: Missing installation header or invalid contributor token (code invalid_contributor_token)
         "401":
           description: Supplied administrator credential is invalid or revoked
+        "403":
+          description: Contributor blocked (code contributor_blocked)
         "409":
           description: Project identity changed; reconnect before continuing
         "503":
@@ -282,6 +290,181 @@ paths:
           description: Supplied administrator credential is invalid
         "409":
           description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/observations/{observationId}/reports:
+    post:
+      operationId: reportPhotograph
+      summary: Report a visible photograph
+      parameters:
+        - $ref: "#/components/parameters/Contributor"
+        - $ref: "#/components/parameters/Installation"
+        - $ref: "#/components/parameters/ReportedObservation"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason:
+                  $ref: "#/components/schemas/ReportReason"
+      responses:
+        "204":
+          description: Report recorded, including a duplicate reason
+        "400":
+          description: Missing installation header, missing or invalid contributor UUID (invalid_contributor_token), invalid observation ID or invalid report body (invalid_report)
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: A contributor cannot report their own photograph (own_photo)
+        "404":
+          description: Photograph unavailable (code photo_not_found)
+        "409":
+          description: Installation changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/blocked-contributors:
+    get:
+      operationId: listBlockedContributors
+      summary: List blocked contributor identifiers in ascending order
+      security:
+        - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: query
+          name: after
+          description: Return identifiers strictly greater than this cursor
+          schema:
+            $ref: "#/components/schemas/ContributorId"
+      responses:
+        "200":
+          description: Blocked contributors
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contributors, nextCursor]
+                properties:
+                  contributors:
+                    type: array
+                    uniqueItems: true
+                    maxItems: 50
+                    items:
+                      $ref: "#/components/schemas/ContributorId"
+                  nextCursor:
+                    description: Last returned identifier when more results exist, otherwise null
+                    oneOf:
+                      - $ref: "#/components/schemas/ContributorId"
+                      - type: "null"
+        "400":
+          description: Missing installation header or invalid cursor (code invalid_contributor_id)
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "409":
+          description: Installation changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/blocked-contributors/{id}:
+    delete:
+      operationId: unblockContributor
+      summary: Allow future uploads from this contributor
+      security:
+        - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ContributorId"
+      responses:
+        "204":
+          description: Contributor unblocked, including when already unblocked
+        "400":
+          description: Missing installation header or invalid contributor identifier (code invalid_contributor_id)
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "409":
+          description: Installation changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/reports:
+    get:
+      operationId: listPhotographReports
+      summary: List reported photographs, oldest report first
+      security:
+        - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+      responses:
+        "200":
+          description: Reported photographs
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 50
+                items:
+                  $ref: "#/components/schemas/ReportedPhotograph"
+        "400":
+          description: Missing installation header
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "409":
+          description: Installation changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/reports/{observationId}:
+    delete:
+      operationId: dismissPhotographReports
+      summary: Dismiss all reports for one photograph
+      security:
+        - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - $ref: "#/components/parameters/ReportedObservation"
+      responses:
+        "204":
+          description: Reports dismissed, including an already empty set
+        "400":
+          description: Missing installation header or invalid report identifier (code invalid_report)
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "409":
+          description: Installation changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/reports/{observationId}/block:
+    post:
+      operationId: blockReportedContributor
+      summary: Block future uploads from the reported contributor
+      security:
+        - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - $ref: "#/components/parameters/ReportedObservation"
+      responses:
+        "204":
+          description: Contributor blocked. Reports remain open
+        "400":
+          description: Missing installation header or invalid report identifier (code invalid_report)
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "409":
+          description: Installation changed, or no reported contributor available to block (code contributor_not_blockable)
         "503":
           $ref: "#/components/responses/Unavailable"
   /api/v1/admin/removed-spots:
@@ -491,6 +674,8 @@ paths:
       security:
         - {}
         - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Contributor"
       requestBody:
         required: true
         content:
@@ -519,11 +704,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/UploadReceipt"
         "400":
-          description: Invalid metadata, identifiers, multipart layout, or missing installation header
+          description: Missing installation header or invalid metadata, identifiers, multipart layout or contributor token (code invalid_contributor_token for token errors)
         "401":
           description: Supplied administrator secret is invalid or revoked
         "403":
-          description: Visitors cannot create spots on this deployment
+          description: Visitors cannot create spots on this deployment, or contributor blocked (code contributor_blocked)
         "409":
           description: Installation identity changed or IDs already contain different content
         "410":
@@ -563,6 +748,46 @@ paths:
           description: No completed spot with this ID
         "409":
           description: Installation identity changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/spots/{spotId}/capture-availability:
+    get:
+      operationId: checkCaptureAvailability
+      summary: Check contributor blocks and the publication cooldown before a repeat capture
+      description: When supplied, the contributor token is checked before the cooldown. Responses use Cache-Control no-store.
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - $ref: "#/components/parameters/OptionalContributor"
+        - in: path
+          name: spotId
+          required: true
+          schema:
+            $ref: "#/components/schemas/ClientId"
+      security:
+        - {}
+        - administratorSecret: []
+      responses:
+        "200":
+          description: Remaining cooldown in seconds, zero for administrators
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [retryAfterSeconds]
+                properties:
+                  retryAfterSeconds:
+                    type: integer
+                    minimum: 0
+        "400":
+          description: Missing installation header, invalid spot ID or invalid contributor token (code invalid_contributor_token)
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Contributor blocked (code contributor_blocked)
+        "404":
+          description: Spot not found
+        "409":
+          description: Installation changed
         "503":
           $ref: "#/components/responses/Unavailable"
   /api/v1/spots/{spotId}/description:
@@ -745,6 +970,7 @@ paths:
         conflicting reuse across baseline and repeat observations returns 409.
         Visitor photos are checked for explicit nudity; administrators bypass.
       parameters:
+        - $ref: "#/components/parameters/Contributor"
         - $ref: "#/components/parameters/Installation"
         - in: path
           name: spotId
@@ -784,9 +1010,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/UploadReceipt"
         "400":
-          description: Invalid IDs, metadata/location status or multipart layout
+          description: Invalid IDs, metadata/location status, multipart layout or contributor token (code invalid_contributor_token for token errors)
         "401":
           description: Supplied credential is invalid
+        "403":
+          description: Contributor blocked (code contributor_blocked)
         "404":
           description: Parent spot is missing or not complete
         "409":
@@ -968,6 +1196,26 @@ paths:
           $ref: "#/components/responses/Unavailable"
 components:
   parameters:
+    Contributor:
+      in: header
+      name: X-Oxbow-Contributor
+      required: true
+      description: Project-specific UUIDv4. Uploads check the block list and publication stores the SHA-256 digest. Reports check ownership without storing the reporter ID.
+      schema:
+        $ref: "#/components/schemas/ClientId"
+    OptionalContributor:
+      in: header
+      name: X-Oxbow-Contributor
+      required: false
+      description: Include the project UUIDv4 token for a camera block check. Uploads require it independently.
+      schema:
+        $ref: "#/components/schemas/ClientId"
+    ReportedObservation:
+      in: path
+      name: observationId
+      required: true
+      schema:
+        $ref: "#/components/schemas/ClientId"
     Installation:
       in: header
       name: X-Rewilding-Installation
@@ -1029,6 +1277,39 @@ components:
               error:
                 const: Project temporarily unavailable
   schemas:
+    ContributorId:
+      type: string
+      pattern: '^[a-f0-9]{64}$'
+      description: SHA-256 digest of the UTF-8 contributor token, omitted for legacy uploads
+    ReportReason:
+      type: string
+      enum:
+        - Inappropriate content
+        - Privacy concern
+        - Spam or unrelated photo
+        - Contributor abuse
+        - Other
+    ReportedPhotograph:
+      type: object
+      additionalProperties: false
+      required: [id, spot, kind, reasons, blockable]
+      properties:
+        id:
+          $ref: "#/components/schemas/ClientId"
+        spot:
+          $ref: "#/components/schemas/ClientId"
+        kind:
+          type: string
+          enum: [baseline, repeat]
+        reasons:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ReportReason"
+        blockable:
+          type: boolean
+          description: The photograph has a contributor who is not already blocked
     StabilisationMethod:
       type: string
       enum: [sift_similarity, ecc_rigid, sift_perspective]
@@ -1158,6 +1439,8 @@ components:
       additionalProperties: false
       required: [observationId, capturedAt, receivedAt, image]
       properties:
+        contributorId:
+          $ref: "#/components/schemas/ContributorId"
         observationId:
           $ref: "#/components/schemas/ClientId"
         capturedAt:
@@ -1171,6 +1454,8 @@ components:
       additionalProperties: false
       required: [spotId, observationId, name, position, capturedAt, image]
       properties:
+        contributorId:
+          $ref: "#/components/schemas/ContributorId"
         spotId:
           $ref: "#/components/schemas/ClientId"
         observationId:
