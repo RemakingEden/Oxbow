@@ -30,6 +30,29 @@ import '../captures/capture_screen_test.dart' show waitFor;
 import 'fixtures.dart';
 import 'history_fixtures.dart';
 
+// Keep disk work in the setup zone so it can finish during teardown,
+// after the widget test stops pumping its fake clock.
+class _TimelineSpots extends SharedSpots {
+  _TimelineSpots({
+    required super.openCache,
+    required super.api,
+    required super.prewarmReferences,
+  });
+  final _ioZone = Zone.current;
+
+  @override
+  Future<File> reference(ScopedSpot selected) {
+    // Forward errors in the caller's zone, where the widget handles them.
+    final result = Completer<File>();
+    _ioZone.run(
+      () => super
+          .reference(selected)
+          .then(result.complete, onError: result.completeError),
+    );
+    return result.future;
+  }
+}
+
 class TimelineApi implements SpotApi {
   @override
   void setAdministratorSecret(Project project, String? secret) {}
@@ -166,7 +189,7 @@ void main() {
       '${root.path}/spots.sqlite',
       Directory('${root.path}/originals'),
     );
-    shared = SharedSpots(
+    shared = _TimelineSpots(
       openCache: () async => cache,
       api: api,
       prewarmReferences: false,
@@ -316,7 +339,7 @@ void main() {
   }
 
   testWidgets(
-    'blocking filters matching photos and hiding the last one clears the slider',
+    'hiding a user filters matching photos and hiding the last one clears the slider',
     (tester) async {
       for (final index in [1, 2]) {
         api.rows[index] = PublishedObservation.fromJson({
@@ -329,10 +352,10 @@ void main() {
       await waitFor(tester, find.byKey(const ValueKey('timeline-blend')));
       await tester.tap(find.byTooltip('Photo options'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Block contributor'));
+      await tester.tap(find.text('Hide user'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Block'));
-      await waitFor(tester, find.text('Contributor blocked.'));
+      await tester.tap(find.text('Hide'));
+      await waitFor(tester, find.text('User hidden.'));
       await waitFor(tester, find.byType(PhotoMenu));
       expect(tester.widget<PhotoMenu>(find.byType(PhotoMenu)).id, referenceId);
       expect(find.text('1 of 1 photos'), findsOneWidget);
@@ -356,6 +379,8 @@ void main() {
     expect(delete, findsNothing);
     await waitFor(tester, menu);
     expect(tester.widget<PhotoMenu>(menu).id, selected.spot.observationId);
+    final dots = find.byIcon(Icons.more_vert);
+    final position = tester.getCenter(dots);
     await removeCachedRepeat(tester);
     final gate = api.imageGates[repeatId] = Completer<List<int>>();
     void select(double index) =>
@@ -363,9 +388,13 @@ void main() {
     select(1);
     await tester.pump();
     expect(delete, findsNothing);
-    expect(menu, findsNothing);
+    expect(tester.getCenter(dots), position);
+    await tester.tap(dots);
+    await tester.pump();
+    expect(find.text('Report photo'), findsNothing);
     gate.complete(api.bytes);
     await waitFor(tester, delete);
+    expect(tester.getCenter(dots), position);
     final action = tester
         .widget<IconButton>(find.byKey(const ValueKey('delete-spot-photo')))
         .onPressed!;
@@ -380,6 +409,7 @@ void main() {
     expect(delete, findsNothing);
     expect(tester.widget<PhotoMenu>(menu).id, repeatId);
     expect(find.text('2 of 3 photos'), findsOneWidget);
+    expect(tester.getCenter(dots), position);
     select(1.51);
     await tester.pump();
     expect(tester.widget<PhotoMenu>(menu).id, thirdId);

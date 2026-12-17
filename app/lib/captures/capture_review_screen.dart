@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../spots/fullscreen_photo_viewer.dart';
+import 'capture_blocked_dialog.dart';
 import 'capture_library.dart';
 import 'capture_record.dart';
 import 'capture_review_api.dart';
@@ -42,7 +43,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
   String? _error;
   ReviewStatus? _status;
   bool _checkUnavailable = false;
-  ContributorBlockedFailure? _restriction;
+  bool _blocked = false;
 
   CaptureRecord get _record => widget.record;
   File get _photo =>
@@ -78,7 +79,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
     setState(() {
       _checking = true;
       _checkUnavailable = false;
-      _restriction = null;
+      _blocked = false;
     });
     final api = widget.library.reviewApi!;
     try {
@@ -101,10 +102,10 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
         if (!mounted) return;
         status = await api.status(_record.intent!);
       }
-    } on ContributorBlockedFailure catch (failure) {
+    } on ContributorBlockedFailure {
       if (mounted) {
         setState(() {
-          _restriction = failure;
+          _blocked = true;
           _checkUnavailable = true;
           _moderationPassed = false;
           _canConfirm = false;
@@ -145,7 +146,6 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
   String _methodName(String method) => method.replaceAll('_', ' ');
 
   String _checkMessage() {
-    if (_restriction case final failure?) return failure.message;
     if (_flagged) {
       return 'This photo was flagged as potentially explicit and cannot be uploaded. Please take another photo.';
     }
@@ -281,6 +281,33 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_blocked) {
+      final intent = _record.intent!;
+      return Scaffold(
+        appBar: AppBar(title: const Text('Photos blocked for this project')),
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              CaptureBlockedMessage(
+                intent.projectName,
+                intent.baseUrl,
+                intent.projectId,
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Your photo is saved on this phone and has not been published.',
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final reference = _reference;
     final methods = _flagged
         ? <ReviewMethodResult>[]

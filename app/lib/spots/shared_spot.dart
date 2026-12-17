@@ -2,6 +2,7 @@ import 'package:crypto/crypto.dart';
 
 import '../api_contract_limits.dart';
 import '../captures/capture_record.dart';
+import '../captures/capture_upload.dart';
 import '../projects/project.dart';
 
 enum SpotFailureKind {
@@ -13,6 +14,7 @@ enum SpotFailureKind {
   cancelled,
   conflict,
   access,
+  contributorBlocked,
   expired,
 }
 
@@ -29,6 +31,7 @@ class SpotReadFailure implements Exception {
     SpotFailureKind.cancelled => 'Spot request interrupted. Retry when ready.',
     SpotFailureKind.conflict =>
       'This description changed elsewhere. Reopen it before saving.',
+    SpotFailureKind.contributorBlocked => contributorBlockedMessage,
     SpotFailureKind.access =>
       'Administrator access is no longer valid. Check Projects and try again.',
     SpotFailureKind.expired => 'This spot can no longer be restored. Refresh the project to see its current state.',

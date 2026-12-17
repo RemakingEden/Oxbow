@@ -37,12 +37,19 @@ import 'package:rewilding_app/spots/published_observation.dart';
 class EntryApi implements SpotApi {
   RemovedSpot? removed;
   int retryAfterSeconds = 0;
+  bool blocked = false;
   @override
   Future<int> captureAvailability(
     Project project,
     String spotId, {
     String? administratorSecret,
-  }) async => retryAfterSeconds;
+  }) async {
+    if (blocked) {
+      throw const SpotReadFailure(SpotFailureKind.contributorBlocked);
+    }
+    return retryAfterSeconds;
+  }
+
   @override
   Future<List<RemovedSpot>> removedSpots(
     Project project,
@@ -453,6 +460,32 @@ void main() {
       await waitFor(tester, find.byKey(const ValueKey('live-camera')));
       expect(find.text('Open camera'), findsNothing);
       await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'a blocked installation sees support details before the camera opens',
+    (tester) async {
+      api.blocked = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SpotDetailScreen(
+            library: shared,
+            selected: shared.spots.single,
+            colour: 0xff123456,
+            captureLibrary: captures,
+          ),
+        ),
+      );
+      final takePhoto = find.byTooltip('Take another photo');
+      await waitFor(tester, takePhoto);
+      await tester.runAsync(() => tester.tap(takePhoto));
+      await waitFor(tester, find.textContaining('support@oxbowapp.io'));
+      expect(find.textContaining('blocked from taking photos'), findsOneWidget);
+      expect(find.byType(CaptureScreen), findsNothing);
+      expect(find.textContaining('sift similarity'), findsNothing);
+      await tester.tap(find.text('OK'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(CaptureScreen), findsNothing);
     },
   );
   testWidgets('cooldown shows a dialog before the camera opens', (

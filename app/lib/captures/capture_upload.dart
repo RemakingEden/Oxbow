@@ -1,5 +1,8 @@
+const supportEmail = 'support@oxbowapp.io';
+const blockedExplanation =
+    'This installation of Oxbow has been blocked from taking photos for this project.';
 const contributorBlockedMessage =
-    'This project does not allow uploads from this installation. Contact the project administrator.';
+    '$blockedExplanation For help, email $supportEmail.';
 
 enum UploadState { pending, uploading, uploaded, failed }
 

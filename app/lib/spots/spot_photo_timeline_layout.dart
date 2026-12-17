@@ -281,6 +281,7 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
       photo.observationId,
       photo.contributorId,
       _visibilityChanged,
+      enabled: _photoActionsReady,
     );
   }
 
@@ -298,10 +299,10 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
-      if (_actionPhoto case final photo?) ...[
-        ?_photoMenu(photo),
+      if (_displayedPhoto case final photo?) ...[
         if (widget.onDeletePhoto case final delete?
-            when _earlier == _later &&
+            when _photoActionsReady &&
+                _earlier == _later &&
                 photo.observationId != widget.selected.spot.observationId)
           IconButton(
             key: const ValueKey('delete-spot-photo'),
@@ -309,6 +310,7 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
             onPressed: () => delete(photo),
             icon: const Icon(Icons.delete_outline),
           ),
+        ?_photoMenu(photo),
       ],
       if (widget.onTakePhoto != null)
         Tooltip(
@@ -464,7 +466,7 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
         ? '${photoTime(_rows[earlier].capturedAt)} · Photo ${earlier + 1} of ${_rows.length}'
         : '${photoTime(_rows[earlier].capturedAt)} to ${photoTime(_rows[later].capturedAt)} · Photos ${earlier + 1}–${later + 1} of ${_rows.length}';
     return FullscreenPhotoViewer(
-      photoMenu: _photoMenu(_actionPhoto),
+      photoMenu: _photoMenu(_displayedPhoto),
       photograph: hasRows
           ? _photograph()
           : _referenceHidden

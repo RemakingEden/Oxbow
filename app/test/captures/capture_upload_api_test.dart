@@ -358,7 +358,7 @@ void main() {
               .having(
                 (error) => error.message,
                 'message',
-                contains('project does not allow uploads'),
+                contains('installation of Oxbow has been blocked'),
               )
               .having((error) => error.retryable, 'retryable', false),
         ),

@@ -37,7 +37,7 @@ enum _PhotoAction {
   report('Report photo'),
   hide('Hide photo'),
   reportContributor('Report contributor'),
-  block('Block contributor');
+  hideUser('Hide user');
 
   const _PhotoAction(this.label);
   final String label;
@@ -49,12 +49,14 @@ class PhotoMenu extends StatelessWidget {
     this.id,
     this.author,
     this.refresh, {
+    this.enabled = true,
     super.key,
   });
   final Project project;
   final String id;
   final String? author;
   final VoidCallback refresh;
+  final bool enabled;
 
   Future<void> _act(BuildContext context, _PhotoAction action) async {
     final scope = CommunityScope.of(context);
@@ -97,20 +99,20 @@ class PhotoMenu extends StatelessWidget {
         await scope.spots.reportPhoto(project, id, ReportReason.contributor);
         result = 'Contributor reported.';
       } else {
-        final block = action == _PhotoAction.block;
-        if (block &&
+        final hideUser = action == _PhotoAction.hideUser;
+        if (hideUser &&
             !await _confirm(
               context,
-              'Block contributor?',
-              'Hide photos from this contributor on this device in this project.',
-              'Block',
+              'Hide user?',
+              'Hide this user’s photos in this project on this device. You can show them again in Hidden photos.',
+              'Hide',
             )) {
           return;
         }
         if (!context.mounted) return;
-        await scope.community.hide(project, id, block ? author : null);
+        await scope.community.hide(project, id, hideUser ? author : null);
         if (context.mounted) refresh();
-        result = block ? 'Contributor blocked.' : 'Photo hidden.';
+        result = hideUser ? 'User hidden.' : 'Photo hidden.';
       }
     } catch (_) {
       result = 'Could not complete this action. Check your connection and that the project supports reporting.';
@@ -124,18 +126,24 @@ class PhotoMenu extends StatelessWidget {
   Widget build(BuildContext context) => PopupMenuButton<_PhotoAction>(
     key: ValueKey((project.baseUrl, project.installationId, id, author)),
     tooltip: 'Photo options',
+    enabled: enabled,
+    icon: Icon(Icons.more_vert, color: IconTheme.of(context).color),
     onSelected: (value) => _act(context, value),
-    itemBuilder: (_) => [
-      for (final action in [
-        _PhotoAction.report,
-        _PhotoAction.hide,
-        if (author != null) ...[
-          _PhotoAction.reportContributor,
-          _PhotoAction.block,
-        ],
-      ])
-        PopupMenuItem(value: action, child: Text(action.label)),
-    ],
+    itemBuilder: (menuContext) {
+      final ownPhoto = CommunityScope.of(menuContext).community
+          .ownsPhoto(project, id, author);
+      return [
+        for (final action in [
+          if (!ownPhoto) _PhotoAction.report,
+          _PhotoAction.hide,
+          if (!ownPhoto && author != null) ...[
+            _PhotoAction.reportContributor,
+            _PhotoAction.hideUser,
+          ],
+        ])
+          PopupMenuItem(value: action, child: Text(action.label)),
+      ];
+    },
   );
 }
 
@@ -164,7 +172,9 @@ class _QueueViewState extends State<_QueueView> {
   late Future<List<PhotoReport>> reports = widget.service.load();
   bool busy = false;
 
-  void _reload() => setState(() => reports = widget.service.load());
+  void _reload() => setState(() {
+    reports = widget.service.load();
+  });
   Future<void> _resolve(PhotoReport row, ReportAction action) async {
     if (busy) return;
     final warning = switch (action) {

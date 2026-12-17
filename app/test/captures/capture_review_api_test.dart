@@ -160,7 +160,7 @@ void main() {
         isA<CaptureFailure>().having(
           (failure) => failure.message,
           'message',
-          contains('project does not allow uploads'),
+          contains('installation of Oxbow has been blocked'),
         ),
       ),
     );

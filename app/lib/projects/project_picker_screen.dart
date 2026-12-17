@@ -5,6 +5,8 @@ import '../access/project_settings_screen.dart';
 import '../captures/capture_library.dart';
 import '../access/administrator_secrets.dart';
 import '../access/project_access_api.dart';
+import '../community/community_scope.dart';
+import '../community/contributor_ids.dart';
 import 'project.dart';
 import 'project_address.dart';
 import 'project_colours.dart';
@@ -281,13 +283,20 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                   const Text(
                     'Connected projects can be shown or hidden on the home map.',
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _openPrivacyPolicy,
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('Privacy policy'),
-                    ),
+                  Wrap(
+                    spacing: 24,
+                    children: [
+                      TextButton.icon(
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        iconAlignment: IconAlignment.end,
+                        onPressed: _openPrivacyPolicy,
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Privacy policy'),
+                      ),
+                      if (controller.projects.isNotEmpty &&
+                          CommunityScope.maybeOf(context) != null)
+                        ContributorIds(projects: controller.projects.toList()),
+                    ],
                   ),
                   const SizedBox(height: 20),
                   TextField(

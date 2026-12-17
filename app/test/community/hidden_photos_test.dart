@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -34,7 +35,7 @@ class _OfflineSpots extends Fake implements SharedSpots {
     String observationId,
   ) async {
     if (missing) throw const SpotReadFailure(SpotFailureKind.expired);
-    if (restored) return Uint8List.fromList(referenceBytes);
+    if (restored) return File('test/fixtures/reference.jpg').readAsBytesSync();
     throw StateError('Offline');
   }
 }
@@ -59,7 +60,7 @@ class _LocalSettings extends Fake implements Community {
   List<String> hiddenPhotoIds(Project project) => photos.toList();
 
   @override
-  List<String> blockedContributorIds(Project project) => contributors.toList();
+  List<String> hiddenContributorIds(Project project) => contributors.toList();
 
   @override
   Future<void> unhide(Project project, String observationId) async {
@@ -67,7 +68,7 @@ class _LocalSettings extends Fake implements Community {
   }
 
   @override
-  Future<void> unblock(Project project, String contributorId) async {
+  Future<void> unhideContributor(Project project, String contributorId) async {
     if (project == meadow) contributors.remove(contributorId);
   }
 }
@@ -96,7 +97,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('missing photos disappear without changing contributor blocks', (
+  testWidgets(
+    'hidden previews open fullscreen without labels and only unhide on request',
+    (tester) async {
+      await mount(tester);
+      spots.restored = true;
+      await tester.tap(find.text('Hidden photos'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(repeatId.substring(0, 8)), findsNothing);
+      await tester.tap(find.byType(Image));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fullscreen-photo-zoom')),
+        findsOneWidget,
+      );
+      expect(find.byType(Slider), findsNothing);
+      expect(find.byTooltip('Next photograph'), findsNothing);
+      await tester.tap(find.byTooltip('Close fullscreen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Unhide'), findsOneWidget);
+      await tester.tap(find.byType(Image));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Unhide'));
+      await tester.pumpAndSettle();
+      expect(find.text('No hidden photos'), findsOneWidget);
+    },
+  );
+
+  testWidgets('missing photos disappear without changing hidden users', (
     tester,
   ) async {
     await mount(tester);
@@ -106,7 +134,7 @@ void main() {
     expect(find.text('No hidden photos'), findsOneWidget);
     expect(find.text('Unhide'), findsNothing);
     expect(find.text('Preview unavailable'), findsNothing);
-    expect(find.text('Unblock'), findsOneWidget);
+    expect(find.text('Unhide user'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     spots.missing = false;
@@ -132,22 +160,24 @@ void main() {
   });
 
   testWidgets(
-    'visitors can unhide offline and unblock separately without access to reports',
+    'visitors can unhide offline and unhide users separately without access to reports',
     (tester) async {
       await mount(tester);
       expect(find.text('Visitor access'), findsOneWidget);
       expect(find.text('Reported photos'), findsNothing);
+      expect(find.text('Blocked users'), findsNothing);
       await tester.tap(find.text('Hidden photos'));
       await tester.pumpAndSettle();
+      expect(find.text('Hidden users'), findsOneWidget);
       expect(find.text('Preview unavailable'), findsOneWidget);
       await tester.tap(find.text('Unhide'));
       await tester.pumpAndSettle();
       expect(find.text('No hidden photos'), findsOneWidget);
       expect(find.textContaining('abcdef12'), findsOneWidget);
       expect(find.textContaining('abcdef12' * 8), findsNothing);
-      await tester.tap(find.text('Unblock'));
+      await tester.tap(find.text('Unhide user'));
       await tester.pumpAndSettle();
-      expect(find.text('No blocked contributors'), findsOneWidget);
+      expect(find.text('No hidden users'), findsOneWidget);
     },
   );
 }

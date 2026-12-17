@@ -8,10 +8,15 @@ promise of human review.
 During a blend, the photo menu targets the more visible published photo.
 An equal blend selects the earlier photo. Administrators can delete a photo
 from the timeline only when it is displayed on its own. A viewer can hide
-it locally or block its contributor from their project timeline. Hidden photos
+it or its contributor on this device. Hidden photos
 drop out of the slider and photo count. Both visitors and administrators
-can restore photos and unblock contributors on this device in **Hidden photos**.
-Only administrators see **Reported photos** beside it. A report
+can view hidden photos fullscreen, restore them and manage **Hidden users**
+in **Hidden photos**. The menu offers only local hiding for the viewer’s
+own uploads. The app checks the project contributor ID and uses saved upload
+records for older photos without an ID.
+
+Only administrators see **Reported photos** and **Blocked users** in
+**Project settings**. They can lift an upload block there. A report
 sends the photo ID and a fixed reason to the project's administrator queue.
 Administrators check that queue in the app. No email is sent.
 
@@ -20,3 +25,12 @@ identifier, permanently delete a repeat photo or remove the entire spot
 for a first photo. Blocking leaves existing photos and reports in place.
 Photos without an identifier support individual actions only. Older clients
 can upload without a token. Clearing app data generates a new identity.
+
+**Projects → Contributor IDs** shows a copyable public ID for each project.
+The app checks for a block before opening the camera, including on retakes.
+Repeat photos use the existing cooldown request. A new spot can still be
+captured offline. If a block is first detected during review, the app keeps
+the original on the device and omits alignment results and retake controls.
+Both blocked screens offer an editable email draft to support@oxbowapp.io
+with the project name and public contributor ID. The private token stays
+out of the clipboard and email.

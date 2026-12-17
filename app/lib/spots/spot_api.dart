@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../api_contract_limits.dart';
 import '../captures/capture_record.dart';
+import '../captures/capture_response.dart';
 import '../community/photo_report.dart';
 import '../access/administrator_secret_format.dart';
 import '../projects/project.dart';
@@ -42,10 +43,12 @@ class SpotApi {
     required this._createClient,
     required this._allowLocalHttp,
     this._deadline = apiRequestTimeout,
+    this._contributorToken,
   });
   final http.Client Function() _createClient;
   final bool _allowLocalHttp;
   final Duration _deadline;
+  final String? Function(Project)? _contributorToken;
   final _active = <_SpotAttempt>{};
   bool _closed = false;
   final _administratorSecrets = <String, String>{};
@@ -67,6 +70,18 @@ class SpotApi {
         return SpotDescription.fromJson(json, project, spotId);
       });
 
+  Future<void> checkCaptureAccess(Project project) =>
+      _read(project, (attempt) async {
+        final response = await _get(
+          attempt,
+          project,
+          '/api/v1/access',
+          contributorToken: _contributorToken?.call(project),
+          useSavedSecret: false,
+        );
+        await _bytes(attempt, response, 8192);
+      });
+
   Future<int> captureAvailability(
     Project project,
     String spotId, {
@@ -76,6 +91,7 @@ class SpotApi {
       attempt,
       project,
       '/api/v1/spots/$spotId/capture-availability',
+      contributorToken: _contributorToken?.call(project),
       administratorSecret: administratorSecret,
     );
     final bytes = await _bytes(attempt, response, 8192);
@@ -188,6 +204,7 @@ class SpotApi {
     bool feed = false,
     bool useSavedSecret = true,
     bool photoPreview = false,
+    String? contributorToken,
     String? administratorSecret,
   }) async {
     attempt.check();
@@ -197,6 +214,9 @@ class SpotApi {
       abortTrigger: attempt.cancelled.future,
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
+    if (contributorToken != null) {
+      request.headers['X-Oxbow-Contributor'] = contributorToken;
+    }
     final secret =
         administratorSecret ??
         (useSavedSecret ? _administratorSecrets[spotScope(project)] : null);
@@ -205,6 +225,11 @@ class SpotApi {
     }
     final response = await attempt.client.send(request);
     attempt.check();
+    if (response.statusCode == 403 &&
+        contributorToken != null &&
+        await captureErrorCode(response.stream) == 'contributor_blocked') {
+      throw const SpotReadFailure(SpotFailureKind.contributorBlocked);
+    }
     if (response.statusCode != 200) {
       throw SpotReadFailure(switch (response.statusCode) {
         409 => SpotFailureKind.identity,

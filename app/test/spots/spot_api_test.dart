@@ -75,6 +75,56 @@ void main() {
     );
   });
   tearDown(() => api.close());
+  test('only scoped camera checks send contributor identity and distinguish blocks from permission errors', () async {
+    final token = 'a' * 64;
+    api.close();
+    api = SpotApi(
+      createClient: () => MockClient((r) => handler(r)),
+      allowLocalHttp: false,
+      contributorToken: (_) => token,
+    );
+    var blocked = true;
+    handler = (request) async {
+      calls.add(request);
+      if (request.url.path.endsWith('/project')) {
+        return http.Response(jsonEncode(discovery), 200);
+      }
+      return http.Response(
+        jsonEncode({'code': blocked ? 'contributor_blocked' : 'access_denied'}),
+        403,
+      );
+    };
+    for (final check in [
+      () => api.captureAvailability(meadow, summary()['spotId'] as String),
+      () => api.checkCaptureAccess(meadow),
+    ]) {
+      await expectLater(
+        check(),
+        throwsA(
+          isA<SpotReadFailure>().having(
+            (e) => e.kind,
+            'kind',
+            SpotFailureKind.contributorBlocked,
+          ),
+        ),
+      );
+      expect(calls.first.headers.containsKey('X-Oxbow-Contributor'), isFalse);
+      expect(calls.last.headers['X-Oxbow-Contributor'], token);
+      expect(calls.last.followRedirects, isFalse);
+      calls.clear();
+    }
+    blocked = false;
+    await expectLater(
+      api.checkCaptureAccess(meadow),
+      throwsA(
+        isA<SpotReadFailure>().having(
+          (e) => e.kind,
+          'kind',
+          SpotFailureKind.access,
+        ),
+      ),
+    );
+  });
   test(
     'capture availability reads the wait and sends administrator access',
     () async {

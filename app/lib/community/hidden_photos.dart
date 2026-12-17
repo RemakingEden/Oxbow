@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../projects/project.dart';
+import '../spots/fullscreen_photo_viewer.dart';
 import '../spots/shared_spot.dart';
 import 'community_scope.dart';
 
@@ -62,7 +63,7 @@ class _HiddenPhotosState extends State<HiddenPhotos> {
     final photos = scope.community
         .hiddenPhotoIds(project)
         .where((id) => !_missing.contains(id));
-    final contributors = scope.community.blockedContributorIds(project);
+    final contributors = scope.community.hiddenContributorIds(project);
     return Scaffold(
       appBar: AppBar(title: const Text('Hidden photos')),
       body: ListView(
@@ -76,7 +77,6 @@ class _HiddenPhotosState extends State<HiddenPhotos> {
           for (final observationId in photos)
             _HiddenPhoto(
               key: ValueKey((project, scope.spots, observationId)),
-              id: observationId,
               load: () => _preview(scope, observationId),
               onUnhide: _busy
                   ? null
@@ -85,15 +85,12 @@ class _HiddenPhotosState extends State<HiddenPhotos> {
                     ),
             ),
           const SizedBox(height: 16),
-          Text(
-            'Blocked contributors',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text('Hidden users', style: Theme.of(context).textTheme.titleMedium),
           const Text(
-            'Photos from blocked contributors stay hidden until you unblock them.',
+            'Hiding a user removes their photos from your timeline on this device.',
           ),
           if (contributors.isEmpty)
-            const ListTile(title: Text('No blocked contributors')),
+            const ListTile(title: Text('No hidden users')),
           for (final contributorId in contributors)
             Card(
               child: ListTile(
@@ -103,9 +100,12 @@ class _HiddenPhotosState extends State<HiddenPhotos> {
                   onPressed: _busy
                       ? null
                       : () => _restore(
-                          () => scope.community.unblock(project, contributorId),
+                          () => scope.community.unhideContributor(
+                            project,
+                            contributorId,
+                          ),
                         ),
-                  child: const Text('Unblock'),
+                  child: const Text('Unhide user'),
                 ),
               ),
             ),
@@ -118,14 +118,8 @@ class _HiddenPhotosState extends State<HiddenPhotos> {
 String _shortId(String id) => id.length <= 8 ? id : '${id.substring(0, 8)}…';
 
 class _HiddenPhoto extends StatefulWidget {
-  const _HiddenPhoto({
-    super.key,
-    required this.id,
-    required this.load,
-    required this.onUnhide,
-  });
+  const _HiddenPhoto({super.key, required this.load, required this.onUnhide});
 
-  final String id;
   final Future<Uint8List> Function() load;
   final VoidCallback? onUnhide;
 
@@ -135,6 +129,33 @@ class _HiddenPhoto extends StatefulWidget {
 
 class _HiddenPhotoState extends State<_HiddenPhoto> {
   late final _image = widget.load();
+
+  Future<void> _openFullscreen(Uint8List bytes) async {
+    final unhide = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (viewerContext) => FullscreenPhotoViewer(
+          title: 'Hidden photos',
+          photograph: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            errorBuilder: (_, _, _) => const Center(
+              child: Text(
+                'Preview unavailable',
+                style: TextStyle(color: Colors.white),
+              ),
+            ),
+          ),
+          onClose: () => Navigator.pop(viewerContext),
+          footer: FilledButton(
+            onPressed: () => Navigator.pop(viewerContext, true),
+            child: const Text('Unhide'),
+          ),
+        ),
+      ),
+    );
+    if (mounted && unhide == true) widget.onUnhide?.call();
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(
@@ -149,16 +170,22 @@ class _HiddenPhotoState extends State<_HiddenPhoto> {
       const unavailable = Text('Preview unavailable');
       return Card(
         child: ListTile(
-          title: Text('Photo ${_shortId(widget.id)}'),
-          subtitle: snapshot.hasData
-              ? SizedBox(
-                  height: 112,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Image.memory(
-                      snapshot.requireData,
-                      cacheWidth: 360,
-                      errorBuilder: (_, _, _) => unavailable,
+          title: snapshot.hasData
+              ? Semantics(
+                  button: true,
+                  label: 'View hidden photo fullscreen',
+                  child: InkWell(
+                    onTap: widget.onUnhide == null
+                        ? null
+                        : () => _openFullscreen(snapshot.requireData),
+                    child: SizedBox(
+                      height: 112,
+                      child: Image.memory(
+                        snapshot.requireData,
+                        fit: BoxFit.contain,
+                        cacheWidth: 360,
+                        errorBuilder: (_, _, _) => unavailable,
+                      ),
                     ),
                   ),
                 )

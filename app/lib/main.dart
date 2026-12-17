@@ -131,7 +131,10 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
       },
     );
     WidgetsBinding.instance.addObserver(this);
-    _sharedSpots = SharedSpots.device(allowLocalHttp: _allowLocalHttp);
+    _sharedSpots = SharedSpots.device(
+      allowLocalHttp: _allowLocalHttp,
+      contributorToken: (project) => _community?.token(project),
+    );
     _sharedSpots.addListener(_removedSpotsChanged);
     _captures = CaptureLibrary.device(
       canSyncCapture: _canSyncCapture,
@@ -233,6 +236,7 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
       }
       _community = await Community.open(
         store.database,
+        captures: () => _captures.repository?.records ?? const [],
         onGuidelinesAccepted: () => _captures.uploads?.sync(rescan: true),
       );
       if (!mounted) {

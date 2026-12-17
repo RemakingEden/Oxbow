@@ -27,8 +27,15 @@ class SharedSpots extends ChangeNotifier {
     required this._api,
     this.prewarmReferences = true,
   });
-  factory SharedSpots.device({required bool allowLocalHttp}) => SharedSpots(
-    api: SpotApi(createClient: http.Client.new, allowLocalHttp: allowLocalHttp),
+  factory SharedSpots.device({
+    required bool allowLocalHttp,
+    String? Function(Project)? contributorToken,
+  }) => SharedSpots(
+    api: SpotApi(
+      createClient: http.Client.new,
+      allowLocalHttp: allowLocalHttp,
+      contributorToken: contributorToken,
+    ),
     openCache: () async {
       final support = await getApplicationSupportDirectory();
       final root = await Directory(path.join(support.path, 'shared_spots'))
@@ -49,6 +56,7 @@ class SharedSpots extends ChangeNotifier {
   final _summaries = <String, List<PublishedSpot>>{};
   final _errors = <String, String>{};
   final _flights = <String, Future<void>>{};
+  final _referenceWrites = <Future<void>>{};
   final _referenceFlights = <String, Future<File>>{};
   final _versions = <String, int>{};
   final _again = <String>{};
@@ -470,17 +478,27 @@ class SharedSpots extends ChangeNotifier {
       if (!_current(selected.project)) {
         throw const SpotReadFailure(SpotFailureKind.identity);
       }
-      return await _cache!.saveReference(
-        selected.project,
-        selected.spot,
-        bytes,
-      );
+      final write = Completer<void>();
+      _referenceWrites.add(write.future);
+      try {
+        return await _cache!.saveReference(
+          selected.project,
+          selected.spot,
+          bytes,
+        );
+      } finally {
+        _referenceWrites.remove(write.future);
+        write.complete();
+      }
     } on SpotReadFailure {
       rethrow;
     } catch (_) {
       throw const SpotReadFailure(SpotFailureKind.storage);
     }
   }
+
+  Future<void> checkCaptureAccess(Project project) =>
+      _api.checkCaptureAccess(project);
 
   Future<int> captureAvailability(
     ScopedSpot selected, {
@@ -650,11 +668,8 @@ class SharedSpots extends ChangeNotifier {
     _api.close();
     await _opening;
     await Future.wait(_flights.values.toList());
-    try {
-      await Future.wait(_referenceFlights.values.toList());
-    } on SpotReadFailure {
-      // Readers handle failures. Shutdown still needs to release the cache.
-    }
+    // Late downloads fail the _current check before they can start a write.
+    await Future.wait(_referenceWrites.toList());
     await _history.close();
     await _cache?.close();
     super.dispose();

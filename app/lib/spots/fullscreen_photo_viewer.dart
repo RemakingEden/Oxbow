@@ -9,10 +9,11 @@ class FullscreenPhotoViewer extends StatefulWidget {
     super.key,
     required this.photograph,
     required this.title,
-    required this.dateLabel,
-    required this.value,
-    required this.photoCount,
-    required this.onChanged,
+    this.dateLabel,
+    this.value = 0,
+    this.photoCount = 1,
+    this.onChanged,
+    this.footer,
     required this.onClose,
     this.onChangeStart,
     this.onChangeEnd,
@@ -25,10 +26,11 @@ class FullscreenPhotoViewer extends StatefulWidget {
   final Widget photograph;
   final Widget? photoMenu;
   final String title;
-  final String dateLabel;
+  final String? dateLabel;
+  final Widget? footer;
   final double value;
   final int photoCount;
-  final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChanged;
   final VoidCallback onClose;
   final ValueChanged<double>? onChangeStart;
   final ValueChanged<double>? onChangeEnd;
@@ -146,34 +148,36 @@ class _FullscreenPhotoViewerState extends State<FullscreenPhotoViewer> {
               ),
             ),
           ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: IconButton.filled(
-                tooltip: 'Previous photograph',
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.black54,
-                  foregroundColor: Colors.white,
+          if (widget.photoCount > 1)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: IconButton.filled(
+                  tooltip: 'Previous photograph',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black54,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: widget.onPrevious,
+                  icon: const Icon(Icons.chevron_left),
                 ),
-                onPressed: widget.onPrevious,
-                icon: const Icon(Icons.chevron_left),
               ),
             ),
-          ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: IconButton.filled(
-                tooltip: 'Next photograph',
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.black54,
-                  foregroundColor: Colors.white,
+          if (widget.photoCount > 1)
+            SafeArea(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: IconButton.filled(
+                  tooltip: 'Next photograph',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black54,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: widget.onNext,
+                  icon: const Icon(Icons.chevron_right),
                 ),
-                onPressed: widget.onNext,
-                icon: const Icon(Icons.chevron_right),
               ),
             ),
-          ),
           Positioned(
             bottom: 0,
             left: 0,
@@ -201,26 +205,29 @@ class _FullscreenPhotoViewerState extends State<FullscreenPhotoViewer> {
                             style: TextStyle(color: Colors.white),
                           ),
                         ),
-                      Text(
-                        widget.dateLabel,
-                        key: const ValueKey('fullscreen-photo-date'),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                      Slider(
-                        key: const ValueKey('fullscreen-photo-slider'),
-                        value: widget.value,
-                        max: math.max(1, widget.photoCount - 1).toDouble(),
-                        activeColor: Colors.white,
-                        inactiveColor: Colors.white38,
-                        onChanged: widget.photoCount > 1
-                            ? widget.onChanged
-                            : null,
-                        onChangeStart: widget.onChangeStart,
-                        onChangeEnd: widget.onChangeEnd,
-                      ),
+                      ?widget.footer,
+                      if (widget.dateLabel case final label?)
+                        Text(
+                          label,
+                          key: const ValueKey('fullscreen-photo-date'),
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      if (widget.onChanged != null)
+                        Slider(
+                          key: const ValueKey('fullscreen-photo-slider'),
+                          value: widget.value,
+                          max: math.max(1, widget.photoCount - 1).toDouble(),
+                          activeColor: Colors.white,
+                          inactiveColor: Colors.white38,
+                          onChanged: widget.photoCount > 1
+                              ? widget.onChanged
+                              : null,
+                          onChangeStart: widget.onChangeStart,
+                          onChangeEnd: widget.onChangeEnd,
+                        ),
                     ],
                   ),
                 ),

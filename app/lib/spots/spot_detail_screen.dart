@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../access/administrator_secrets.dart';
 import '../access/project_access_api.dart';
+import '../captures/capture_blocked_dialog.dart';
 import '../captures/capture_library.dart';
 import '../captures/capture_record.dart';
 import '../captures/capture_screen.dart';
@@ -368,12 +369,20 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
       if (!mounted || revision != _revision) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              CaptureScreen.repeat(library: captures, target: target),
+          builder: (_) => CaptureScreen.repeat(
+            library: captures,
+            target: target,
+            accessChecked: true,
+          ),
         ),
       );
     } catch (error) {
       if (mounted && revision == _revision) {
+        if (error is SpotReadFailure &&
+            error.kind == SpotFailureKind.contributorBlocked) {
+          await showCaptureBlockedDialog(context, widget.selected.project);
+          return;
+        }
         setState(
           () => _captureError = error is CaptureFailure ? error.message : 'Could not start repeat capture. Existing photographs were retained.',
         );

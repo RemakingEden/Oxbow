@@ -305,14 +305,18 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
     _shownLaterRow,
   ].any((row) => row != null && _hidden(row.observationId, row.contributorId));
 
-  PublishedObservation? get _actionPhoto {
+  bool get _photoActionsReady =>
+      _rows.isNotEmpty &&
+      !_refreshing &&
+      !_navigationBlocked &&
+      _shownPair == _wantedPair;
+
+  PublishedObservation? get _displayedPhoto {
     final photo = _laterDominates ? _shownLaterRow : _shownEarlierRow;
     if (photo == null ||
         _rows.isEmpty ||
-        _refreshing ||
-        _navigationBlocked ||
+        _shownPair == null ||
         _imageError != null ||
-        _shownPair != _wantedPair ||
         _localCapture(photo) != null ||
         _shownPairHidden) {
       return null;

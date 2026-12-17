@@ -5,6 +5,8 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../captures/capture_record.dart';
+import '../captures/capture_upload.dart';
 import '../projects/project.dart';
 
 class Community {
@@ -13,8 +15,10 @@ class Community {
     this._key,
     this._settings,
     this._onGuidelinesAccepted,
+    this._captures,
   );
   final void Function()? _onGuidelinesAccepted;
+  final Iterable<CaptureRecord> Function()? _captures;
   final Database _database;
   final List<int> _key;
   final Set<String> _settings;
@@ -23,6 +27,7 @@ class Community {
   static Future<Community> open(
     Database db, {
     void Function()? onGuidelinesAccepted,
+    Iterable<CaptureRecord> Function()? captures,
   }) async {
     await db.execute(
       'CREATE TABLE IF NOT EXISTS community_identity (id INTEGER PRIMARY KEY CHECK (id=1), seed BLOB NOT NULL)',
@@ -34,13 +39,42 @@ class Community {
     final key =
         (await db.query('community_identity')).single['seed'] as List<int>;
     final settings = await db.query('app_preferences', where: 'value=1');
-    return Community._(db, key, {
-      for (final row in settings) row['key'] as String,
-    }, onGuidelinesAccepted);
+    return Community._(
+      db,
+      key,
+      {for (final row in settings) row['key'] as String},
+      onGuidelinesAccepted,
+      captures,
+    );
   }
 
   String token(Project project) =>
-      Hmac(sha256, _key).convert(utf8.encode(_scope(project))).toString();
+      _token(project.baseUrl, project.installationId);
+
+  String _token(String baseUrl, String installationId) => Hmac(
+    sha256,
+    _key,
+  ).convert(utf8.encode('$baseUrl|$installationId')).toString();
+
+  String contributorId(String baseUrl, String installationId) =>
+      sha256.convert(utf8.encode(_token(baseUrl, installationId))).toString();
+
+  bool ownsPhoto(Project project, String id, String? contributorId) {
+    if (contributorId != null) {
+      return contributorId ==
+          this.contributorId(project.baseUrl, project.installationId);
+    }
+    // Older servers omitted contributor IDs, but a completed upload has the same observation ID.
+    return _captures?.call().any(
+          (record) =>
+              record.id == id &&
+              record.upload?.state == UploadState.uploaded &&
+              record.intent?.projectId == project.installationId &&
+              record.intent?.baseUrl == project.baseUrl,
+        ) ??
+        false;
+  }
+
   Future<void> _remember(String key) async {
     await _database.insert('app_preferences', {
       'key': key,
@@ -88,7 +122,7 @@ class Community {
     }
   }
 
-  List<String> blockedContributorIds(Project project) =>
+  List<String> hiddenContributorIds(Project project) =>
       _ids('block:${_scope(project)}:');
 
   Future<void> _forget(String key) async {
@@ -103,7 +137,7 @@ class Community {
   Future<void> unhide(Project project, String observationId) =>
       _forget('hide:${_scope(project)}:$observationId');
 
-  Future<void> unblock(Project project, String contributorId) =>
+  Future<void> unhideContributor(Project project, String contributorId) =>
       _forget('block:${_scope(project)}:$contributorId');
 
   bool get guidelinesAccepted => _settings.contains(_guidelinesVersion);

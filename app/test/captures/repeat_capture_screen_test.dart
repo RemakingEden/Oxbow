@@ -1,4 +1,7 @@
 import 'dart:io';
+
+import 'package:rewilding_app/community/community_scope.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -22,7 +25,8 @@ import 'package:rewilding_app/captures/capture_review_screen.dart';
 import 'package:rewilding_app/projects/project.dart';
 
 import '../spots/fixtures.dart' show meadow;
-import 'capture_screen_test.dart' show TestCamera, waitFor;
+import 'capture_screen_test.dart'
+    show TestCamera, waitFor, BlockedSpots, TestCommunity;
 
 class MissingLocation extends CaptureLocation {
   int readingRequests = 0;
@@ -80,6 +84,40 @@ void main() {
   tearDown(() async {
     await library.close();
     await root.delete(recursive: true);
+  });
+  testWidgets('a saved repeat checks the block before opening the camera', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      CommunityScope(
+        community: TestCommunity(),
+        spots: BlockedSpots(),
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      CaptureScreen.repeat(library: library, target: target),
+                ),
+              ),
+              child: const Text('Retake'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Retake'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(camera.openings, 0);
+    expect(find.text('support@oxbowapp.io'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    expect(find.text('Retake'), findsOneWidget);
   });
   Future<void> mount(WidgetTester tester) async {
     await tester.pumpWidget(
@@ -467,13 +505,17 @@ void main() {
       );
       await waitFor(tester, find.text('Take photograph'));
       await tester.runAsync(() => tester.tap(find.text('Take photograph')));
-      await waitFor(tester, find.text('Retry upload'));
+      await waitFor(tester, find.textContaining('support@oxbowapp.io'));
       expect(
-        find.textContaining('project does not allow uploads'),
+        find.textContaining('installation of Oxbow has been blocked'),
         findsOneWidget,
       );
-      final confirm = find.widgetWithText(FilledButton, 'Confirm photo');
-      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      expect(find.textContaining('sift similarity'), findsNothing);
+      expect(find.textContaining('ecc rigid'), findsNothing);
+      expect(find.text('Retry upload'), findsNothing);
+      expect(find.text('Confirm photo'), findsNothing);
+      expect(find.text('Retake'), findsNothing);
+      expect(find.byType(Slider), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
 
