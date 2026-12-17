@@ -1,4 +1,4 @@
-import { contributor } from "../moderation/reports.js";
+import { contributor, ContributorFailure } from "../moderation/contributor.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import type { Config } from "../config.js";
@@ -115,6 +115,10 @@ async function readStage(
 }
 
 function failure(reply: FastifyReply, error: unknown) {
+  if (error instanceof ContributorFailure)
+    return reply
+      .code(error.statusCode)
+      .send({ code: error.code, error: error.message });
   if (error instanceof PhotoFlagged)
     return reply
       .code(422)

@@ -196,6 +196,23 @@ test("project reports, administrator actions and contributor blocks", async () =
   try {
     const photo = manifest(),
       spot = randomUUID();
+    const staged = multipart({
+      captureId: photo.observationId,
+      spotId: spot,
+      image: photo.image,
+    });
+    const invalid = await app.inject({
+      method: "PUT",
+      url: `/api/v1/staged-photos/${randomUUID()}`,
+      headers: {
+        ...visitor,
+        ...staged.headers,
+        "x-oxbow-contributor": "b".repeat(63),
+      },
+      payload: staged.payload,
+    });
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(invalid.json().code, "invalid_contributor_token");
     const saved = await upload(photo, spot);
     assert.equal(saved.statusCode, 200, saved.body);
     const history = await app.inject({
@@ -243,7 +260,16 @@ test("project reports, administrator actions and contributor blocks", async () =
         headers === visitor ? 403 : 204,
       );
     }
-    assert.equal((await upload(manifest(), randomUUID())).statusCode, 403);
+    const blocked = await upload(manifest(), randomUUID());
+    assert.equal(blocked.statusCode, 403);
+    assert.equal(blocked.json().code, "contributor_blocked");
+    const repeatBlock = await app.inject({
+      method: "POST",
+      url: target + "/block",
+      headers: admin,
+    });
+    assert.equal(repeatBlock.statusCode, 409);
+    assert.equal(repeatBlock.json().code, "contributor_not_blockable");
     assert.equal(
       (await app.inject({ method: "DELETE", url: target, headers: admin }))
         .statusCode,
@@ -253,5 +279,64 @@ test("project reports, administrator actions and contributor blocks", async () =
   } finally {
     await app.close();
     await f.close();
+  }
+});
+
+test("reports reject malformed bodies and unknown fields before looking up the photo", async () => {
+  const project = await fixture();
+  const app = await createApp(
+    project.pool,
+    readConfig({
+      DATABASE_URL: "postgres://localhost/test",
+      ADMIN_SECRET: "a".repeat(64),
+      PHOTO_DIRECTORY: project.root,
+    }),
+  );
+  const headers = {
+    "x-rewilding-installation": project.id,
+    "content-type": "application/json",
+  };
+  const url = `/api/v1/observations/${randomUUID()}/reports`;
+  try {
+    for (const body of [
+      { reason: "Other", extra: true },
+      null,
+      [],
+      "Other",
+      {},
+      { reason: 1 },
+      { reason: "Unknown" },
+    ]) {
+      const response = await app.inject({
+        method: "POST",
+        url,
+        headers,
+        payload: JSON.stringify(body),
+      });
+      assert.equal(response.statusCode, 400, response.body);
+      assert.equal(response.json().code, "invalid_report");
+    }
+    const missing = await app.inject({
+      method: "POST",
+      url,
+      headers,
+      payload: { reason: "Other" },
+    });
+    assert.equal(missing.statusCode, 404);
+    assert.equal(missing.json().code, "photo_not_found");
+    await project.pool.query(
+      "ALTER TABLE photo_reports RENAME TO unavailable_reports",
+    );
+    const unavailable = await app.inject({
+      method: "POST",
+      url,
+      headers,
+      payload: { reason: "Other" },
+    });
+    assert.equal(unavailable.statusCode, 503);
+    assert.doesNotMatch(unavailable.body, /photo_reports/);
+  } finally {
+    await app.close();
+    await project.close();
   }
 });

@@ -87,7 +87,9 @@ export async function readProjectInventory(pool: Pool) {
     ).rows.map((row) => row.record);
     const reports = (
       await client.query(
-        "SELECT observation_id,reason,created_at FROM photo_reports ORDER BY observation_id,reason",
+        `SELECT observation_id, reason,
+                to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
+         FROM photo_reports ORDER BY observation_id, reason`,
       )
     ).rows;
     const blocks = (
