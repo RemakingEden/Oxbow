@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../captures/capture_uploads.dart';
 import 'community_scope.dart';
 
 Future<bool> ensureGuidelinesAccepted(BuildContext context) async {
@@ -39,4 +40,13 @@ Future<bool> ensureGuidelinesAccepted(BuildContext context) async {
     }
     return false;
   }
+}
+
+Future<void> retryCaptureUploads(
+  BuildContext context,
+  CaptureUploads uploads, {
+  String? retryId,
+}) async {
+  if (!await ensureGuidelinesAccepted(context) || !context.mounted) return;
+  await uploads.sync(retryId: retryId, force: retryId == null);
 }

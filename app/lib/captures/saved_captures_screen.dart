@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
+import '../community/guidelines.dart';
 import 'capture_library.dart';
 import 'capture_record.dart';
 import 'capture_upload.dart';
@@ -122,7 +123,7 @@ class SavedCapturesScreen extends StatelessWidget {
                 TextButton.icon(
                   onPressed: library.uploads!.busy
                       ? null
-                      : () => library.uploads!.sync(force: true),
+                      : () => retryCaptureUploads(context, library.uploads!),
                   icon: const Icon(Icons.cloud_upload_outlined),
                   label: const Text('Retry uploads'),
                 ),
@@ -400,7 +401,11 @@ class _CaptureDetailScreenState extends State<CaptureDetailScreen> {
                     widget.library.uploads!.busy ||
                     _busy
                 ? null
-                : () => widget.library.uploads!.sync(retryId: record.id),
+                : () => retryCaptureUploads(
+                    context,
+                    widget.library.uploads!,
+                    retryId: record.id,
+                  ),
             onCancel: _busy ? null : () => _cancelUpload(record),
           ),
           Container(
@@ -513,6 +518,10 @@ class _CaptureDetailScreenState extends State<CaptureDetailScreen> {
                   onPressed: _busy
                       ? null
                       : () async {
+                          if (!await ensureGuidelinesAccepted(context) ||
+                              !context.mounted) {
+                            return;
+                          }
                           final decision = await Navigator.of(context)
                               .push<CaptureReviewDecision>(
                                 MaterialPageRoute(
@@ -638,7 +647,9 @@ class _CaptureDetailScreenState extends State<CaptureDetailScreen> {
                     FilledButton.icon(
                       onPressed: widget.library.uploads!.busy || _busy
                           ? null
-                          : () => widget.library.uploads!.sync(
+                          : () => retryCaptureUploads(
+                              context,
+                              widget.library.uploads!,
                               retryId: record.id,
                             ),
                       icon: const Icon(Icons.cloud_upload_outlined),

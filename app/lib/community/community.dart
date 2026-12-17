@@ -8,13 +8,22 @@ import 'package:sqflite/sqflite.dart';
 import '../projects/project.dart';
 
 class Community {
-  Community._(this._database, this._key, this._settings);
+  Community._(
+    this._database,
+    this._key,
+    this._settings,
+    this._onGuidelinesAccepted,
+  );
+  final void Function()? _onGuidelinesAccepted;
   final Database _database;
   final List<int> _key;
   final Set<String> _settings;
   static const _guidelinesVersion = 'guidelines-v1';
 
-  static Future<Community> open(Database db) async {
+  static Future<Community> open(
+    Database db, {
+    void Function()? onGuidelinesAccepted,
+  }) async {
     await db.execute(
       'CREATE TABLE IF NOT EXISTS community_identity (id INTEGER PRIMARY KEY CHECK (id=1), seed BLOB NOT NULL)',
     );
@@ -27,7 +36,7 @@ class Community {
     final settings = await db.query('app_preferences', where: 'value=1');
     return Community._(db, key, {
       for (final row in settings) row['key'] as String,
-    });
+    }, onGuidelinesAccepted);
   }
 
   String token(Project project) =>
@@ -58,5 +67,9 @@ class Community {
   }
 
   bool get guidelinesAccepted => _settings.contains(_guidelinesVersion);
-  Future<void> acceptGuidelines() => _remember(_guidelinesVersion);
+  Future<void> acceptGuidelines() async {
+    if (guidelinesAccepted) return;
+    await _remember(_guidelinesVersion);
+    _onGuidelinesAccepted?.call();
+  }
 }

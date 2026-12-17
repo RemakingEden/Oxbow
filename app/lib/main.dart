@@ -61,7 +61,8 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
 
   bool _canSyncCapture(CaptureRecord record) {
     final intent = record.intent;
-    return intent != null &&
+    return _community?.guidelinesAccepted == true &&
+        intent != null &&
         !_sharedSpots.removedSpots.any(
           (removed) =>
               removed.spot.spotId == intent.spotId &&
@@ -230,7 +231,10 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
         await store.database.close();
         return;
       }
-      _community = await Community.open(store.database);
+      _community = await Community.open(
+        store.database,
+        onGuidelinesAccepted: () => _captures.uploads?.sync(rescan: true),
+      );
       if (!mounted) {
         await store.database.close();
         return;

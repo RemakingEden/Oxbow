@@ -14,6 +14,7 @@ import '../captures/capture_screen.dart';
 import '../captures/capture_upload.dart';
 import '../captures/repeat_capture.dart';
 import '../community/community_scope.dart';
+import '../community/guidelines.dart';
 import 'published_observation.dart';
 import 'removed_spot.dart';
 import 'shared_spot.dart';
@@ -649,7 +650,11 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
                       uploadBusy: uploads?.busy ?? false,
                       onRetryUpload: uploads == null
                           ? null
-                          : (record) => uploads.sync(retryId: record.id),
+                          : (record) => retryCaptureUploads(
+                              context,
+                              uploads,
+                              retryId: record.id,
+                            ),
                       onCancelUpload: uploads == null ? null : _cancelRepeat,
                       onDeletePhoto:
                           _administratorSecret != null &&
