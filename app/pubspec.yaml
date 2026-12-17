@@ -1,7 +1,7 @@
 name: rewilding_app
 description: Same place, different time.
 publish_to: none
-version: 0.1.8+4085
+version: 0.1.10+4087
 environment:
   sdk: '>=3.13.0 <4.0.0'
 dependencies:
