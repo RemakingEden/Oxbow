@@ -451,57 +451,53 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets(
-      'offline mandatory photo check blocks confirmation until retry',
-      (tester) async {
-        projectOffline = true;
-        await tester.pumpWidget(
-          MaterialApp(
-            home: CaptureScreen.repeat(
-              library: reviewLibrary,
-              target: configuredTarget,
-            ),
+    testWidgets('offline photo staging blocks confirmation until retry', (
+      tester,
+    ) async {
+      projectOffline = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CaptureScreen.repeat(
+            library: reviewLibrary,
+            target: configuredTarget,
           ),
-        );
-        await waitFor(tester, find.text('Take photograph'));
-        await tester.runAsync(() => tester.tap(find.text('Take photograph')));
-        await waitFor(tester, find.text('Review photograph'));
-        final confirm = find.widgetWithText(FilledButton, 'Confirm photo');
-        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+        ),
+      );
+      await waitFor(tester, find.text('Take photograph'));
+      await tester.runAsync(() => tester.tap(find.text('Take photograph')));
+      await waitFor(tester, find.text('Review photograph'));
+      final confirm = find.widgetWithText(FilledButton, 'Confirm photo');
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
 
-        await waitFor(
-          tester,
-          find.text('The photo check is unavailable. Retry to continue.'),
-        );
-        expect(
-          find.text('The photo check is unavailable. Retry to continue.'),
-          findsOneWidget,
-        );
-        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-        projectOffline = false;
-        stageReply.complete(
-          http.Response(
-            jsonEncode({'state': 'ready', 'methods': <Object>[]}),
-            200,
-          ),
-        );
-        await tester.runAsync(() => tester.tap(find.text('Retry photo check')));
-        await waitFor(
-          tester,
-          find.text(
-            'No comparison checks are enabled. Compare the photos yourself.',
-          ),
-        );
-        expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
-        await tester.runAsync(() => tester.tap(confirm));
-        await waitFor(
-          tester,
-          find.text('Saved on this phone — pending upload'),
-        );
-        expect(repository.records.single.state, CaptureState.complete);
-        await tester.pumpWidget(const SizedBox());
-      },
-    );
+      await waitFor(
+        tester,
+        find.text('Could not send the photo to the project. Try again.'),
+      );
+      expect(
+        find.text('Could not send the photo to the project. Try again.'),
+        findsOneWidget,
+      );
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      projectOffline = false;
+      stageReply.complete(
+        http.Response(
+          jsonEncode({'state': 'ready', 'methods': <Object>[]}),
+          200,
+        ),
+      );
+      await tester.runAsync(() => tester.tap(find.text('Retry upload')));
+      await waitFor(
+        tester,
+        find.text(
+          'No comparison checks are enabled. Compare the photos yourself.',
+        ),
+      );
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+      await tester.runAsync(() => tester.tap(confirm));
+      await waitFor(tester, find.text('Saved on this phone — pending upload'));
+      expect(repository.records.single.state, CaptureState.complete);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   Future<void> setReferenceSize(int width, int height) async {

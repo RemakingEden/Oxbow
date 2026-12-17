@@ -61,7 +61,7 @@ class Community {
         title: const Text('Community guidelines'),
         scrollable: true,
         content: const Text(
-          'Only share photos and descriptions relevant to the project. Respect privacy, get permission and only share material you have the right to use.\n\nNo harassment, hate, exploitation, sexual or violent content, illegal material or spam. Administrators can remove posts and block contributors.\n\nA copy of your photo is sent to the project for checks before you confirm publication. Published photos and spot locations may be public. A project-specific identifier lets people block contributions from this installation.',
+          'Only share photos and descriptions relevant to the project. Respect privacy, get permission and only share material you have the right to use.\n\nNo harassment, hate, exploitation, sexual or violent content, illegal material or spam. Administrators can remove posts and block contributors.\n\nThe project receives a copy of your photo before you confirm publication. Some projects use automated screening. Published photos and spot locations may be public. A project-specific identifier lets people block contributions from this installation.',
         ),
         actions: [
           TextButton(

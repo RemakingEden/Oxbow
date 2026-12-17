@@ -139,8 +139,8 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
     }
     if (!_moderationPassed) {
       return _checkUnavailable
-          ? 'The photo check is unavailable. Retry to continue.'
-          : 'Checking photo before upload…';
+          ? 'Could not send the photo to the project. Try again.'
+          : 'Sending a copy to the project…';
     }
     if (_record.intent?.reference == null) {
       return 'Your original is saved on this phone.';
@@ -364,7 +364,7 @@ class _CaptureReviewScreenState extends State<CaptureReviewScreen> {
             if (_checkUnavailable && !_moderationPassed && !_flagged)
               TextButton(
                 onPressed: _checking ? null : _runChecks,
-                child: const Text('Retry photo check'),
+                child: const Text('Retry upload'),
               ),
             for (final method in methods)
               Padding(
