@@ -143,7 +143,8 @@ class SharedSpots extends ChangeNotifier {
           if (selected.spot.observationId != report.observationId) {
             throw const SpotReadFailure(SpotFailureKind.conflict);
           }
-          await markRemoved(selected, secret);
+          await _markRemoved(selected, secret);
+          await refreshProject(project);
         },
         deletePhoto: (report, secret) async {
           final selected = await _reportedSpot(project, report);
@@ -169,6 +170,12 @@ class SharedSpots extends ChangeNotifier {
   ) => _api.reportPhoto(project, observationId, reason);
 
   Future<RemovedSpot> markRemoved(ScopedSpot selected, String secret) async {
+    final removed = await _markRemoved(selected, secret);
+    unawaited(refreshProject(selected.project));
+    return removed;
+  }
+
+  Future<RemovedSpot> _markRemoved(ScopedSpot selected, String secret) async {
     final removed = await _api.markRemoved(
       selected.project,
       selected.spot.spotId,
@@ -186,7 +193,6 @@ class SharedSpots extends ChangeNotifier {
     ];
     _changed();
     _history.removeScope(scope);
-    await refreshProject(selected.project);
     return removed;
   }
 
