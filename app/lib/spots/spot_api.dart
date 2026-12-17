@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_contract_limits.dart';
+import '../captures/capture_record.dart';
+import '../community/photo_report.dart';
 import '../access/administrator_secret_format.dart';
 import '../projects/project.dart';
 import '../projects/project_api.dart';
@@ -14,6 +16,8 @@ import 'published_observation.dart';
 import 'stabilisation_status.dart';
 import 'spot_description.dart';
 import 'removed_spot.dart';
+
+part 'report_api.dart';
 
 class _SpotAttempt {
   _SpotAttempt(this.client);

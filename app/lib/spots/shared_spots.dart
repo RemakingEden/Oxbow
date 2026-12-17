@@ -8,6 +8,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:http/http.dart' as http;
 
+import '../access/administrator_secrets.dart';
+import '../community/photo_report.dart';
+import '../community/report_service.dart';
 import '../projects/project.dart';
 import 'shared_spot.dart';
 import 'published_observation.dart';
@@ -130,6 +133,41 @@ class SharedSpots extends ChangeNotifier {
     if (_removedByScope.remove(spotScope(project)) != null) _changed();
   }
 
+  ReportService reportQueue(Project project, AdministratorSecrets secrets) =>
+      ReportService(
+        project,
+        secrets,
+        _api,
+        removeSpot: (report, secret) async {
+          final selected = await _reportedSpot(project, report);
+          if (selected.spot.observationId != report.observationId) {
+            throw const SpotReadFailure(SpotFailureKind.conflict);
+          }
+          await markRemoved(selected, secret);
+        },
+        deletePhoto: (report, secret) async {
+          final selected = await _reportedSpot(project, report);
+          await _deletePhotograph(selected, report.observationId, secret);
+        },
+      );
+
+  Future<ScopedSpot> _reportedSpot(Project project, PhotoReport report) async {
+    final scope = spotScope(project);
+    PublishedSpot? findSpot() => _summaries[scope]
+        ?.where((spot) => spot.spotId == report.spotId)
+        .firstOrNull;
+    if (findSpot() == null) await refreshProject(project);
+    final spot = findSpot();
+    if (spot == null) throw const SpotReadFailure(SpotFailureKind.expired);
+    return ScopedSpot(project, spot);
+  }
+
+  Future<void> reportPhoto(
+    Project project,
+    String observationId,
+    ReportReason reason,
+  ) => _api.reportPhoto(project, observationId, reason);
+
   Future<RemovedSpot> markRemoved(ScopedSpot selected, String secret) async {
     final removed = await _api.markRemoved(
       selected.project,
@@ -147,7 +185,8 @@ class SharedSpots extends ChangeNotifier {
         if (spot.spotId != selected.spot.spotId) spot,
     ];
     _changed();
-    unawaited(refreshProject(selected.project));
+    _history.removeScope(scope);
+    await refreshProject(selected.project);
     return removed;
   }
 
@@ -177,16 +216,23 @@ class SharedSpots extends ChangeNotifier {
     ScopedSpot selected,
     PublishedObservation observation,
     String secret,
+  ) => _deletePhotograph(selected, observation.observationId, secret);
+
+  Future<void> _deletePhotograph(
+    ScopedSpot selected,
+    String observationId,
+    String secret,
   ) async {
-    if (observation.observationId == selected.spot.observationId) {
+    if (observationId == selected.spot.observationId) {
       throw const SpotReadFailure(SpotFailureKind.conflict);
     }
     await _api.deletePhotograph(
       selected.project,
       selected.spot.spotId,
-      observation.observationId,
+      observationId,
       secret,
     );
+    _history.removeScope(spotScope(selected.project));
     await _history.refreshHistory(selected);
     _changed();
   }
