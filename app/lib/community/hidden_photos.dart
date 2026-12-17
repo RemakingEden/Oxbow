@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../projects/project.dart';
 import '../spots/fullscreen_photo_viewer.dart';
 import '../spots/shared_spot.dart';
+import 'moderation_page.dart';
 import 'community_scope.dart';
 
 class HiddenPhotos extends StatefulWidget {
@@ -64,58 +65,47 @@ class _HiddenPhotosState extends State<HiddenPhotos> {
         .hiddenPhotoIds(project)
         .where((id) => !_missing.contains(id));
     final contributors = scope.community.hiddenContributorIds(project);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Hidden photos')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text(
-            'These settings apply only to this project on this device.',
+    return ModerationPage(
+      title: 'Hidden photos',
+      description: 'These photos are hidden from your timeline on this device. Others can still see them.',
+      children: [
+        if (photos.isEmpty) const ModerationNotice('No hidden photos'),
+        for (final observationId in photos)
+          _HiddenPhoto(
+            key: ValueKey((project, scope.spots, observationId)),
+            load: () => _preview(scope, observationId),
+            onUnhide: _busy
+                ? null
+                : () => _restore(
+                    () => scope.community.unhide(project, observationId),
+                  ),
           ),
-          const SizedBox(height: 12),
-          if (photos.isEmpty) const ListTile(title: Text('No hidden photos')),
-          for (final observationId in photos)
-            _HiddenPhoto(
-              key: ValueKey((project, scope.spots, observationId)),
-              load: () => _preview(scope, observationId),
-              onUnhide: _busy
-                  ? null
-                  : () => _restore(
-                      () => scope.community.unhide(project, observationId),
-                    ),
-            ),
-          const SizedBox(height: 16),
-          Text('Hidden users', style: Theme.of(context).textTheme.titleMedium),
-          const Text(
-            'Hiding a user removes their photos from your timeline on this device.',
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text(
+            'Hidden users',
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          if (contributors.isEmpty)
-            const ListTile(title: Text('No hidden users')),
-          for (final contributorId in contributors)
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.person_off_outlined),
-                title: Text(_shortId(contributorId)),
-                trailing: TextButton(
-                  onPressed: _busy
-                      ? null
-                      : () => _restore(
-                          () => scope.community.unhideContributor(
-                            project,
-                            contributorId,
-                          ),
-                        ),
-                  child: const Text('Unhide user'),
-                ),
-              ),
-            ),
-        ],
-      ),
+        ),
+        const ModerationDescription(
+          'Hiding a user removes all their photos from your timeline.',
+        ),
+        if (contributors.isEmpty) const ModerationNotice('No hidden users'),
+        for (final id in contributors)
+          ModerationUserCard(
+            id: id,
+            action: 'Unhide user',
+            onPressed: _busy
+                ? null
+                : () => _restore(
+                    () => scope.community.unhideContributor(project, id),
+                  ),
+          ),
+      ],
     );
   }
 }
-
-String _shortId(String id) => id.length <= 8 ? id : '${id.substring(0, 8)}…';
 
 class _HiddenPhoto extends StatefulWidget {
   const _HiddenPhoto({super.key, required this.load, required this.onUnhide});

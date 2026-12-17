@@ -177,7 +177,9 @@ void main() {
       expect(find.textContaining('abcdef12' * 8), findsNothing);
       await tester.tap(find.text('Unhide user'));
       await tester.pumpAndSettle();
-      expect(find.text('No hidden users'), findsOneWidget);
+      expect(find.textContaining('on this device'), findsOneWidget);
+      expect(find.widgetWithText(Card, 'No hidden photos'), findsOneWidget);
+      expect(find.widgetWithText(Card, 'No hidden users'), findsOneWidget);
     },
   );
 }

@@ -68,7 +68,15 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Photo unavailable'), findsOneWidget);
+      final intro = find.textContaining(
+        'Review photos reported in this project.',
+      );
+      expect(intro, findsOneWidget);
+      expect(
+        tester.getTopLeft(intro).dy,
+        lessThan(tester.getTopLeft(find.text('Privacy concern')).dy),
+      );
+      expect(find.text('Preview unavailable'), findsOneWidget);
       expect(find.text('Block uploads'), findsNothing);
       await tester.tap(find.text('Delete photo'));
       await tester.pumpAndSettle();
@@ -78,7 +86,8 @@ void main() {
       expect(previews, 1);
       await tester.tap(find.text('Dismiss'));
       await tester.pumpAndSettle();
-      expect(find.text('No reported photos'), findsOneWidget);
+      expect(intro, findsOneWidget);
+      expect(find.widgetWithText(Card, 'No reported photos'), findsOneWidget);
     },
   );
 }

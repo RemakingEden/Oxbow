@@ -189,9 +189,7 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                   leading: const Icon(Icons.visibility_off_outlined),
                   iconColor: Theme.of(context).colorScheme.primary,
                   title: const Text('Hidden photos'),
-                  subtitle: const Text(
-                    'Photos and users hidden on this device',
-                  ),
+                  subtitle: const Text('Manage what you see on this device'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(
                     context,
@@ -206,7 +204,7 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                     leading: const Icon(Icons.flag_outlined),
                     iconColor: Theme.of(context).colorScheme.primary,
                     title: const Text('Reported photos'),
-                    subtitle: const Text('Review reports for this project'),
+                    subtitle: const Text('Review photos reported by users'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => Navigator.push(
                       context,
@@ -221,9 +219,7 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                     leading: const Icon(Icons.person_off_outlined),
                     iconColor: Theme.of(context).colorScheme.primary,
                     title: const Text('Blocked users'),
-                    subtitle: const Text(
-                      'Users blocked from uploading to this project',
-                    ),
+                    subtitle: const Text('Review and lift upload blocks'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
                       final service = CommunityScope.of(context).spots

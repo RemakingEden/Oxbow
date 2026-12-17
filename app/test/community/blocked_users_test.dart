@@ -128,9 +128,22 @@ void main() {
     await tap(tester, 'Blocked users');
     expect(find.textContaining('11111111…'), findsOneWidget);
     expect(find.textContaining(first), findsNothing);
+    expect(
+      find.textContaining('Blocked users can’t upload photos to this project.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(RegExp('hidden', caseSensitive: false)),
+      findsNothing,
+    );
     await tap(tester, 'Next');
     expect(find.textContaining('22222222…'), findsOneWidget);
     await tap(tester, 'Unblock');
+    expect(
+      find.textContaining('will be able to upload photos again'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('hidden'), findsNothing);
     await tap(tester, 'Cancel');
     expect(calls, ['GET $path', 'GET $path?after=$first']);
     await tap(tester, 'Unblock');
@@ -152,6 +165,7 @@ void main() {
     offline = true;
     await tap(tester, 'Blocked users');
     expect(find.textContaining('connection'), findsOneWidget);
+    expect(find.textContaining('Blocked users can’t upload'), findsOneWidget);
     offline = false;
     await tester.tap(find.byTooltip('Refresh'));
     await tester.pumpAndSettle();

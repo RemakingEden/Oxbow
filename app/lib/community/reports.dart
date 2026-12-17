@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../access/administrator_secrets.dart';
 import '../projects/project.dart';
+import 'moderation_page.dart';
 import 'community_scope.dart';
 import 'photo_report.dart';
 import 'report_service.dart';
@@ -179,8 +180,8 @@ class _QueueViewState extends State<_QueueView> {
     if (busy) return;
     final warning = switch (action) {
       ReportAction.dismiss => null,
-      ReportAction.blockUploads => 'Prevent future uploads from this installation in this project. The photo stays in the queue.',
-      ReportAction.removeSpot => 'This first photo anchors the spot. Removing the spot hides its entire timeline and schedules deletion.',
+      ReportAction.blockUploads => 'This user will no longer be able to upload photos to this project. The report will stay open.',
+      ReportAction.removeSpot => 'This is the first photo of the spot. Removing the spot hides its entire timeline and schedules it for deletion.',
       ReportAction.deletePhoto =>
         'This permanently deletes the reported photo.',
     };
@@ -207,77 +208,76 @@ class _QueueViewState extends State<_QueueView> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Reported photos'),
-      actions: [
-        IconButton(
-          onPressed: busy ? null : _reload,
-          tooltip: 'Refresh',
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-    ),
-    body: FutureBuilder<List<PhotoReport>>(
-      future: reports,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const Center(
-            child: Text(
-              'Could not load reports. Check your access and refresh.',
-            ),
-          );
-        }
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        final rows = snapshot.requireData;
-        if (rows.isEmpty) {
-          return const Center(child: Text('No reported photos'));
-        }
-        return ListView.builder(
-          itemCount: rows.length,
-          itemBuilder: (context, index) {
-            final row = rows[index];
-            return Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    Text(row.reasons.map((reason) => reason.label).join(', ')),
-                    _Preview(
-                      key: ObjectKey(row),
-                      service: widget.service,
-                      report: row,
-                    ),
-                    Wrap(
-                      children: [
-                        for (final action in row.actions)
-                          TextButton(
-                            onPressed: busy
-                                ? null
-                                : () => _resolve(row, action),
-                            child: Text(action.label),
-                          ),
-                      ],
-                    ),
-                  ],
+  Widget build(BuildContext context) => FutureBuilder<List<PhotoReport>>(
+    future: reports,
+    builder: (context, snapshot) {
+      final rows = snapshot.data;
+      return ModerationPage(
+        title: 'Reported photos',
+        description: 'Review photos reported in this project. Dismissing a report leaves the photo visible.',
+        actions: [
+          IconButton(
+            onPressed: busy ? null : _reload,
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        children: [
+          if (snapshot.connectionState != ConnectionState.done)
+            const LinearProgressIndicator()
+          else if (rows == null)
+            const ModerationNotice(
+              'Could not load reported photos. Check your connection and administrator access, then refresh.',
+            )
+          else if (rows.isEmpty)
+            const ModerationNotice('No reported photos')
+          else
+            for (final row in rows) _reportCard(context, row),
+        ],
+      );
+    },
+  );
+
+  Widget _reportCard(BuildContext context, PhotoReport row) => Card(
+    key: ObjectKey(row),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            row.reasons.map((reason) => reason.label).join(', '),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          _Preview(service: widget.service, report: row),
+          const SizedBox(height: 8),
+          const Divider(),
+          Wrap(
+            alignment: WrapAlignment.end,
+            children: [
+              for (final action in row.actions)
+                TextButton(
+                  style:
+                      action == ReportAction.deletePhoto ||
+                          action == ReportAction.removeSpot
+                      ? TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        )
+                      : null,
+                  onPressed: busy ? null : () => _resolve(row, action),
+                  child: Text(action.label),
                 ),
-              ),
-            );
-          },
-        );
-      },
+            ],
+          ),
+        ],
+      ),
     ),
   );
 }
 
 class _Preview extends StatefulWidget {
-  const _Preview({
-    required super.key,
-    required this.service,
-    required this.report,
-  });
+  const _Preview({required this.service, required this.report});
   final ReportService service;
   final PhotoReport report;
   @override
@@ -291,16 +291,18 @@ class _PreviewState extends State<_Preview> {
   Widget build(BuildContext context) => FutureBuilder<Uint8List>(
     future: _image,
     builder: (context, image) => SizedBox(
-      height: 220,
+      height: image.hasError ? 72 : 220,
       child: image.hasData
           ? Image.memory(
               image.requireData,
+              fit: BoxFit.contain,
               cacheWidth: 720,
-              errorBuilder: (_, _, _) => const Text('Photo unavailable'),
+              errorBuilder: (_, _, _) =>
+                  const Center(child: Text('Preview unavailable')),
             )
           : Center(
               child: image.hasError
-                  ? const Text('Photo unavailable')
+                  ? const Text('Preview unavailable')
                   : const CircularProgressIndicator(),
             ),
     ),
