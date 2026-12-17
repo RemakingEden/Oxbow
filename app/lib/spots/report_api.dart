@@ -173,6 +173,11 @@ extension ReportApi on SpotApi {
       request.headers['Authorization'] = administratorAuthorization(secret);
     }
     if (reason != null) {
+      final token = _contributorToken?.call(project);
+      if (token == null || !isCaptureId(token)) {
+        throw const SpotReadFailure(SpotFailureKind.access);
+      }
+      request.headers['X-Oxbow-Contributor'] = token;
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode({'reason': reason.label});
     }

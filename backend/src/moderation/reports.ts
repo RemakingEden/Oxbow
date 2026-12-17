@@ -19,6 +19,7 @@ import {
   recordReport,
   unblockContributor,
 } from "./report_storage.js";
+import { contributorIdFor, ContributorFailure } from "./contributor.js";
 
 const reportReasons = new Set([
   "Inappropriate content",
@@ -54,6 +55,10 @@ function reportFailure(
   _request: FastifyRequest,
   reply: FastifyReply,
 ) {
+  if (error instanceof ContributorFailure)
+    return reply
+      .code(error.statusCode)
+      .send({ code: error.code, error: error.message });
   if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500)
     throw error;
   return reply.code(503).send({ error: "Project temporarily unavailable" });
@@ -78,7 +83,19 @@ export function registerReports(
       const reason = parseReason(request.body);
       if (!validId(request.params.id) || !reason)
         return reply.code(400).send(invalidReport);
-      if (!(await recordReport(pool, request.params.id, reason)))
+      // Upload blocks do not take away the ability to report other users.
+      const result = await recordReport(
+        pool,
+        request.params.id,
+        reason,
+        contributorIdFor(request),
+      );
+      if (result === "own")
+        return reply.code(403).send({
+          code: "own_photo",
+          error: "You cannot report your own photo",
+        });
+      if (result === "missing")
         return reply
           .code(404)
           .send({ code: "photo_not_found", error: "Photograph not found" });

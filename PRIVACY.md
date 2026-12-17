@@ -44,16 +44,18 @@ delivered to your chosen project backend for the features above.
 ## Community moderation
 
 Oxbow remembers your agreement to the community guidelines, hidden photos
-and hidden users on this device. For camera access checks and uploads, it
-uses a random local key to generate a different contributor token for each
-project address and project installation. The project receives the token.
+and hidden users on this device. Oxbow uses a random local key to generate
+a different contributor token for each project address and installation.
+The project receives this token for camera checks, uploads and reports.
 Its server stores a hash with the photo and includes that identifier in
 photo listings so people can hide other photos from the same contributor.
 People can link contributions in that project. The identifier does not
 require a name or an account.
 
-Reporting sends the selected photo ID and reason to the project operator for
-moderation. Administrators can dismiss reports, remove content and block
+Reporting sends the photo ID, reason and contributor token to the project.
+The server checks whether the photo is yours and rejects self-reports.
+It does not store your contributor ID with the report.
+Administrators can dismiss reports, remove content and block
 uploads from that identifier. Reports are kept until dismissed or the photo
 is deleted. Administrators can review and lift upload blocks in Project
 settings. Clearing app data resets local choices and the contributor key.

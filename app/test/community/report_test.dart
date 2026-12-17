@@ -51,6 +51,7 @@ void main() {
     respond = (request) => http.Response(jsonEncode([report]), 200);
     spots = SharedSpots(
       api: SpotApi(
+        contributorToken: (_) => '11111111-1111-4111-8111-111111111111',
         allowLocalHttp: false,
         createClient: () => MockClient((request) async {
           calls.add(request);
@@ -92,14 +93,22 @@ void main() {
     expect(calls.single.headers.containsKey('Authorization'), isFalse);
     expect(calls.single.followRedirects, isFalse);
   });
-  test('report submission is anonymous even for unlocked projects', () async {
-    respond = (_) => http.Response('', 204);
-    await spots.reportPhoto(meadow, repeatId, ReportReason.privacy);
-    expect(calls.last.method, 'POST');
-    expect(calls.last.url.path, '/api/v1/observations/$repeatId/reports');
-    expect(calls.last.headers.containsKey('Authorization'), isFalse);
-    expect(jsonDecode(calls.last.body), {'reason': 'Privacy concern'});
-  });
+  test(
+    'reports send only the project token after identity verification',
+    () async {
+      respond = (_) => http.Response('', 204);
+      await spots.reportPhoto(meadow, repeatId, ReportReason.privacy);
+      expect(calls.first.headers.containsKey('X-Oxbow-Contributor'), isFalse);
+      expect(
+        calls.last.headers['X-Oxbow-Contributor'],
+        '11111111-1111-4111-8111-111111111111',
+      );
+      expect(calls.last.method, 'POST');
+      expect(calls.last.url.path, '/api/v1/observations/$repeatId/reports');
+      expect(calls.last.headers.containsKey('Authorization'), isFalse);
+      expect(jsonDecode(calls.last.body), {'reason': 'Privacy concern'});
+    },
+  );
   test('queue validates every report and bounds response bytes', () async {
     final queue = spots.reportQueue(meadow, secrets);
     for (final invalid in [

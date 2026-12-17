@@ -26,9 +26,13 @@ function repeat(
   };
 }
 function multipart(metadata: unknown) {
+  const testContributor = randomUUID();
   const boundary = "repeat-test";
   return {
-    headers: { "content-type": "multipart/form-data; boundary=" + boundary },
+    headers: {
+      "x-oxbow-contributor": testContributor,
+      "content-type": "multipart/form-data; boundary=" + boundary,
+    },
     payload: Buffer.concat([
       Buffer.from(
         `--${boundary}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="repeat.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,

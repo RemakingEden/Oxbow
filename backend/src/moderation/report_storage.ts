@@ -17,21 +17,23 @@ export async function recordReport(
   pool: Pool,
   observationId: string,
   reason: string,
-): Promise<boolean> {
+  reporterId: string,
+): Promise<"missing" | "own" | "accepted"> {
   // Return eligibility even when another viewer already supplied this reason.
   const eligible = await pool.query(
     `WITH photo AS (
-       SELECT o.observation_id FROM observations o JOIN spot_baselines s USING (spot_id)
+       SELECT o.observation_id, o.contributor_id IS NOT DISTINCT FROM $3 AS own FROM observations o JOIN spot_baselines s USING (spot_id)
        WHERE o.observation_id = $1 AND o.state = 'complete'
          AND o.publication_state = 'visible' AND s.removal_state = 'active'
      ), submitted AS (
        INSERT INTO photo_reports (observation_id, reason)
-       SELECT observation_id, $2 FROM photo ON CONFLICT DO NOTHING
+       SELECT observation_id, $2 FROM photo WHERE NOT own ON CONFLICT DO NOTHING
      )
-     SELECT observation_id FROM photo`,
-    [observationId, reason],
+     SELECT own FROM photo`,
+    [observationId, reason, reporterId],
   );
-  return eligible.rowCount === 1;
+  if (!eligible.rowCount) return "missing";
+  return eligible.rows[0].own ? "own" : "accepted";
 }
 
 interface ReportSummary {

@@ -89,7 +89,9 @@ export async function resolveCaptureAccess(
   const access = await resolveAccess(request, reply, pool, config);
   if (!access) return null;
   try {
-    await contributor(request, pool);
+    // Ordinary access discovery also uses this endpoint without a camera.
+    if (request.headers["x-oxbow-contributor"] !== undefined)
+      await contributor(request, pool);
     return access;
   } catch (error) {
     if (error instanceof ContributorFailure)

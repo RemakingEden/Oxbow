@@ -232,10 +232,19 @@ Deleting a repeat photo is permanent. Removing a first photo hides the whole
 spot and starts the usual spot removal period. A restored spot can bring
 unresolved reports back into the queue.
 
-The app’s photo menu lets viewers report or hide a photo. For identified
-contributions they can also report or block the contributor. Viewer blocks
-hide matching timeline photos locally. Administrator blocks reject uploads
-using that project token. Neither is a ban on a person. Resetting the app
-creates a new identity. Legacy clients without tokens still work, and photos
-without identifiers can only be handled individually. Keep a public contact
-route available for concerns about project operators or older servers.
+The app’s photo menu lets viewers report or hide a photo or an identified
+contributor. Hiding applies only to this device. Administrators can review
+and lift project upload blocks under **Project settings → Blocked users**.
+
+Upgrading requires a matching client. Staging, confirmation, direct uploads
+and reports require a lowercase UUIDv4 in the `X-Oxbow-Contributor` header.
+Only its SHA-256 digest is public. The server rejects reports against the
+same contributor ID. An upload block still allows reporting other users.
+The app sends the UUID during camera checks too. Browsing and ordinary
+access discovery remain available without a token.
+
+This identifies an installation within a project. There is no account.
+A new token creates a new identity. Blocks from earlier test builds still
+refer to their former IDs. Older photos without an ID support individual
+moderation only. Keep a public contact route available for concerns about
+project operators or older servers.

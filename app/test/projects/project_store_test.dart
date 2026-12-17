@@ -1,4 +1,7 @@
 import 'dart:io';
+
+import 'package:rewilding_app/captures/capture_record.dart' show isCaptureId;
+
 import 'dart:convert';
 
 import 'package:rewilding_app/community/community.dart';
@@ -72,6 +75,7 @@ void main() {
     final a = Project.fromJson(discovery(), 'https://a.example');
     final b = Project.fromJson(discovery(), 'https://b.example');
     final first = await Community.open(store.database);
+    expect(isCaptureId(first.token(a)), isTrue);
     expect(first.token(a), isNot(first.token(b)));
     await first.hide(a, 'photo', 'author');
     await store.database.close();

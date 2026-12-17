@@ -12,6 +12,7 @@ import { readConfig } from "../config.js";
 import { PhotoFiles } from "./photo_files.js";
 import { registerSpots } from "./routes.js";
 
+const testContributor = randomUUID();
 const secret = "a".repeat(64);
 function config(root: string, visitor = true) {
   return readConfig({
@@ -29,7 +30,10 @@ function multipart(
 ) {
   const boundary = "rewilding-test-boundary";
   return {
-    headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+    headers: {
+      "x-oxbow-contributor": testContributor,
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
     payload: Buffer.concat([
       Buffer.from(
         `--${boundary}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="../../untrusted.jpg"\r\nContent-Type: ${fileType}\r\n\r\n`,

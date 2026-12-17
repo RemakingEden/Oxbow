@@ -51,18 +51,29 @@ class Community {
   String token(Project project) =>
       _token(project.baseUrl, project.installationId);
 
-  String _token(String baseUrl, String installationId) => Hmac(
-    sha256,
-    _key,
-  ).convert(utf8.encode('$baseUrl|$installationId')).toString();
+  // The installation seed gives each project stable pseudorandom UUID bytes.
+  String _token(String baseUrl, String installationId) => uuidV4FromBytes(
+    Hmac(
+      sha256,
+      _key,
+    ).convert(utf8.encode('contributor-v4|$baseUrl|$installationId')).bytes,
+  );
 
   String contributorId(String baseUrl, String installationId) =>
       sha256.convert(utf8.encode(_token(baseUrl, installationId))).toString();
 
   bool ownsPhoto(Project project, String id, String? contributorId) {
     if (contributorId != null) {
-      return contributorId ==
-          this.contributorId(project.baseUrl, project.installationId);
+      if (contributorId ==
+          this.contributorId(project.baseUrl, project.installationId)) {
+        return true;
+      }
+      // Recognise photos from pre-UUID test builds on this installation.
+      final previous = Hmac(
+        sha256,
+        _key,
+      ).convert(utf8.encode(_scope(project))).toString();
+      return contributorId == sha256.convert(utf8.encode(previous)).toString();
     }
     // Older servers omitted contributor IDs, but a completed upload has the same observation ID.
     return _captures?.call().any(

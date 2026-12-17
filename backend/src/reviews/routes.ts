@@ -293,6 +293,7 @@ export function registerReviewRoutes(
           throw new StorageFailure(400, "Invalid review confirmation");
         const access = await resolveAccess(request, reply, pool, config);
         if (!access) return reply;
+        const author = await contributor(request, pool);
         if (
           !access.isAdministrator &&
           moderation &&
@@ -339,7 +340,7 @@ export function registerReviewRoutes(
           photos,
           storage,
           access.isAdministrator,
-          await contributor(request, pool),
+          author,
         );
       } catch (error) {
         return failure(reply, error);

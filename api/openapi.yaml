@@ -204,7 +204,7 @@ paths:
       summary: Resolve current visitor or administrator permissions
       description: Include the contributor token to check for a block before creating a spot. Responses use Cache-Control no-store.
       parameters:
-        - $ref: "#/components/parameters/Contributor"
+        - $ref: "#/components/parameters/OptionalContributor"
         - in: header
           name: X-Rewilding-Installation
           required: true
@@ -297,6 +297,7 @@ paths:
       operationId: reportPhotograph
       summary: Report a visible photograph
       parameters:
+        - $ref: "#/components/parameters/Contributor"
         - $ref: "#/components/parameters/Installation"
         - $ref: "#/components/parameters/ReportedObservation"
       requestBody:
@@ -314,9 +315,11 @@ paths:
         "204":
           description: Report recorded, including a duplicate reason
         "400":
-          description: Missing installation header, invalid observation identifier or invalid report body (code invalid_report)
+          description: Missing installation header, missing or invalid contributor UUID (invalid_contributor_token), invalid observation ID or invalid report body (invalid_report)
         "401":
           description: Invalid administrator credential
+        "403":
+          description: A contributor cannot report their own photograph (own_photo)
         "404":
           description: Photograph unavailable (code photo_not_found)
         "409":
@@ -754,7 +757,7 @@ paths:
       description: When supplied, the contributor token is checked before the cooldown. Responses use Cache-Control no-store.
       parameters:
         - $ref: "#/components/parameters/Installation"
-        - $ref: "#/components/parameters/Contributor"
+        - $ref: "#/components/parameters/OptionalContributor"
         - in: path
           name: spotId
           required: true
@@ -1196,11 +1199,17 @@ components:
     Contributor:
       in: header
       name: X-Oxbow-Contributor
-      required: false
-      description: Optional project-specific token. Capture preflight and staging check the block list. Confirmation or direct upload records its SHA-256 digest. Legacy uploads without a token have no contributor ID.
+      required: true
+      description: Project-specific UUIDv4. Uploads check the block list and publication stores the SHA-256 digest. Reports check ownership without storing the reporter ID.
       schema:
-        type: string
-        pattern: '^[a-f0-9]{64}$'
+        $ref: "#/components/schemas/ClientId"
+    OptionalContributor:
+      in: header
+      name: X-Oxbow-Contributor
+      required: false
+      description: Include the project UUIDv4 token for a camera block check. Uploads require it independently.
+      schema:
+        $ref: "#/components/schemas/ClientId"
     ReportedObservation:
       in: path
       name: observationId

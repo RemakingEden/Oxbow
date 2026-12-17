@@ -43,7 +43,10 @@ test("flagged visitor photos are neither staged nor published; admins bypass mod
     undefined,
     moderation,
   );
-  const visitor = { "x-rewilding-installation": f.id };
+  const visitor = {
+    "x-rewilding-installation": f.id,
+    "x-oxbow-contributor": randomUUID(),
+  };
   const admin = { ...visitor, authorization: `Bearer ${"a".repeat(64)}` };
   try {
     const spotId = randomUUID();
@@ -122,7 +125,10 @@ test("a visitor cannot promote an administrator-staged photo without moderation"
     undefined,
     moderation,
   );
-  const visitor = { "x-rewilding-installation": f.id };
+  const visitor = {
+    "x-rewilding-installation": f.id,
+    "x-oxbow-contributor": randomUUID(),
+  };
   const admin = { ...visitor, authorization: `Bearer ${"a".repeat(64)}` };
   const capture = manifest();
   const spotId = randomUUID();
@@ -178,9 +184,12 @@ test("project reports, administrator actions and contributor blocks", async () =
       ALLOW_VISITOR_SPOT_CREATION: "true",
     }),
   );
-  const visitor = { "x-rewilding-installation": f.id };
+  const visitor = {
+    "x-rewilding-installation": f.id,
+    "x-oxbow-contributor": randomUUID(),
+  };
   const admin = { ...visitor, authorization: `Bearer ${"a".repeat(64)}` };
-  const token = "b".repeat(64);
+  const token = randomUUID();
   const upload = async (
     metadata: ReturnType<typeof manifest>,
     spot: string,
@@ -201,6 +210,28 @@ test("project reports, administrator actions and contributor blocks", async () =
       spotId: spot,
       image: photo.image,
     });
+    const missing = { "x-rewilding-installation": f.id };
+    for (const url of [
+      `/api/v1/spots/${spot}`,
+      `/api/v1/spots/${spot}/observations/${photo.observationId}`,
+      `/api/v1/staged-photos/${randomUUID()}`,
+    ]) {
+      const denied = await app.inject({
+        method: "PUT",
+        url,
+        headers: { ...missing, ...staged.headers },
+        payload: staged.payload,
+      });
+      assert.equal(denied.statusCode, 400, denied.body);
+      assert.equal(denied.json().code, "invalid_contributor_token");
+    }
+    const confirmation = await app.inject({
+      method: "POST",
+      url: `/api/v1/staged-photos/${randomUUID()}/confirm`,
+      headers: missing,
+      payload: { spotId: spot, metadata: photo },
+    });
+    assert.equal(confirmation.json().code, "invalid_contributor_token");
     const invalid = await app.inject({
       method: "PUT",
       url: `/api/v1/staged-photos/${randomUUID()}`,
@@ -229,6 +260,32 @@ test("project reports, administrator actions and contributor blocks", async () =
       const result = await app.inject({ url, headers });
       assert.equal(result.statusCode, headers === visitor ? 403 : 200);
     }
+    for (const headers of [
+      missing,
+      { ...missing, "x-oxbow-contributor": "b".repeat(64) },
+      {
+        ...missing,
+        "x-oxbow-contributor": "11111111-1111-5111-8111-111111111111",
+      },
+    ]) {
+      const denied = await app.inject({
+        method: "POST",
+        url: `/api/v1/observations/${photo.observationId}/reports`,
+        headers,
+        payload: { reason: "Other" },
+      });
+      assert.equal(denied.statusCode, 400);
+      assert.equal(denied.json().code, "invalid_contributor_token");
+    }
+    const own = await app.inject({
+      method: "POST",
+      url: `/api/v1/observations/${photo.observationId}/reports`,
+      headers: { ...visitor, "x-oxbow-contributor": token },
+      payload: { reason: "Other" },
+    });
+    assert.equal(own.statusCode, 403);
+    assert.equal(own.json().code, "own_photo");
+    assert.deepEqual((await app.inject({ url, headers: admin })).json(), []);
     for (const reason of [
       "Privacy concern",
       "Privacy concern",
@@ -335,6 +392,7 @@ test("reports reject malformed bodies and unknown fields before looking up the p
   );
   const headers = {
     "x-rewilding-installation": project.id,
+    "x-oxbow-contributor": randomUUID(),
     "content-type": "application/json",
   };
   const url = `/api/v1/observations/${randomUUID()}/reports`;
@@ -393,7 +451,10 @@ test("only verified administrators can list or remove contributor blocks", async
     }),
   );
   const url = "/api/v1/admin/blocked-contributors";
-  const visitor = { "x-rewilding-installation": f.id };
+  const visitor = {
+    "x-rewilding-installation": f.id,
+    "x-oxbow-contributor": randomUUID(),
+  };
   const admin = { ...visitor, authorization: `Bearer ${"a".repeat(64)}` };
   const id = "e".repeat(64);
   try {
@@ -507,13 +568,16 @@ for (const kind of ["new spot", "repeat"]) {
         ALLOW_VISITOR_SPOT_CREATION: "true",
       }),
     );
-    const visitor = { "x-rewilding-installation": f.id };
+    const visitor = {
+      "x-rewilding-installation": f.id,
+      "x-oxbow-contributor": randomUUID(),
+    };
     const spot = randomUUID();
     const url =
       kind === "new spot"
         ? "/api/v1/access"
         : `/api/v1/spots/${spot}/capture-availability`;
-    const token = "b".repeat(64);
+    const token = randomUUID();
     const id = createHash("sha256").update(token).digest("hex");
     const headers = { ...visitor, "x-oxbow-contributor": token };
     try {

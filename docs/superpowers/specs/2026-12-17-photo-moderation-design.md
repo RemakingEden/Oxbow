@@ -23,8 +23,11 @@ Administrators check that queue in the app. No email is sent.
 Administrators can dismiss reports, block future uploads from a project
 identifier, permanently delete a repeat photo or remove the entire spot
 for a first photo. Blocking leaves existing photos and reports in place.
-Photos without an identifier support individual actions only. Older clients
-can upload without a token. Clearing app data generates a new identity.
+Photos without an identifier support individual actions only. The server requires a project-specific UUIDv4 token for staging, confirmation,
+direct uploads and reporting. The public ID is the SHA-256 digest of that token.
+The server rejects self-reports by comparing the digest with the photo’s
+stored ID. The report contains no reporter ID. An upload block still allows
+reports about other contributors. Clearing app data creates a new identity.
 
 **Projects → Contributor IDs** shows a copyable public ID for each project.
 The app checks for a block before opening the camera, including on retakes.

@@ -14,6 +14,7 @@ import { S3DerivedStorage } from "../stabilisation/s3_derived_storage.js";
 import { SpotStorage } from "../spots/spot_storage.js";
 import { writeFile } from "node:fs/promises";
 
+const testContributor = randomUUID();
 const bucket = "arta-test-photos";
 const alignedPng = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==",
@@ -161,7 +162,10 @@ function multipart(spotId: string, observationId: string) {
     image: imageFacts(bytes),
   };
   return {
-    headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+    headers: {
+      "x-oxbow-contributor": testContributor,
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
     payload: Buffer.concat([
       Buffer.from(
         `--${boundary}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="photo.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
@@ -283,7 +287,10 @@ test("S3 review survives an API restart and promotion retains one original", asy
       second.inject({
         method: "POST",
         url: `/api/v1/staged-photos/${reviewId}/confirm`,
-        headers: { "x-rewilding-installation": installation.id },
+        headers: {
+          "x-oxbow-contributor": testContributor,
+          "x-rewilding-installation": installation.id,
+        },
         payload: { spotId, metadata },
       });
     const receipt = await confirm();

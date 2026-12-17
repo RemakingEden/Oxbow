@@ -76,7 +76,7 @@ void main() {
   });
   tearDown(() => api.close());
   test('only scoped camera checks send contributor identity and distinguish blocks from permission errors', () async {
-    final token = 'a' * 64;
+    const token = '11111111-1111-4111-8111-111111111111';
     api.close();
     api = SpotApi(
       createClient: () => MockClient((r) => handler(r)),
