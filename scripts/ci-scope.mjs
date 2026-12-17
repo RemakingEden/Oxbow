@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+export function checkPullRequestRoute(base, head) {
+  if (base === 'main' && head !== 'development' && !/^hotfix\/.+/.test(head)) {
+    throw new Error('Pull requests into main must come from development or hotfix/<description>. Target development for ordinary changes.');
+  }
+}
+
 export function scopesForFiles(files) {
   const scopes = { web: false, backend: false, stabilisation: false, android: false };
   const all = () => {
@@ -42,6 +48,7 @@ export function scopesForFiles(files) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  checkPullRequestRoute(process.env.GITHUB_BASE_REF, process.env.GITHUB_HEAD_REF);
   const files = readFileSync(0, 'utf8').split('\0').filter(Boolean);
   for (const [key, enabled] of Object.entries(scopesForFiles(files))) {
     process.stdout.write(`${key}=${enabled}\n`);
