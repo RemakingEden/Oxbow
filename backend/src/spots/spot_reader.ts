@@ -21,8 +21,9 @@ import {
 type SpotSummaryRow = Pick<
   BaselineRow,
   "spot_id" | "observation_id" | "metadata"
->;
+> & { contributor_id: string | null };
 type HistorySummaryRow = Pick<ObservationRow, "observation_id" | "metadata"> & {
+  contributor_id: string | null;
   received_iso: string;
 };
 
@@ -102,7 +103,7 @@ export class SpotReader {
       throw new StorageFailure(400, "Invalid spot list query");
     const rows = (
       await this.pool.query<SpotSummaryRow>(
-        "SELECT spot_id, observation_id, metadata FROM spot_baselines WHERE state = 'complete' AND removal_state='active' AND ($1::uuid IS NULL OR spot_id > $1::uuid) ORDER BY spot_id LIMIT $2",
+        "SELECT spot_id, observation_id, metadata, (SELECT contributor_id FROM observations o WHERE o.observation_id=spot_baselines.observation_id) AS contributor_id FROM spot_baselines WHERE state = 'complete' AND removal_state='active' AND ($1::uuid IS NULL OR spot_id > $1::uuid) ORDER BY spot_id LIMIT $2",
         [after ?? null, limit + 1],
       )
     ).rows;
@@ -114,6 +115,7 @@ export class SpotReader {
       spots: selected.map((row) => ({
         spotId: row.spot_id,
         observationId: row.observation_id,
+        ...(row.contributor_id ? { contributorId: row.contributor_id } : {}),
         name: row.metadata.name,
         position: baselineSpotPosition(row.metadata),
         capturedAt: row.metadata.capturedAt,
@@ -155,7 +157,7 @@ export class SpotReader {
       throw new StorageFailure(400, "Invalid photograph history cursor");
     const rows = (
       await this.pool.query<HistorySummaryRow>(
-        `SELECT observation_id, metadata,
+        `SELECT observation_id, metadata, contributor_id,
        to_char(received_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS received_iso
        FROM observations WHERE spot_id=$1 AND state='complete' AND publication_state='visible' AND
        ($2::uuid IS NULL OR ((metadata->>'capturedAt')::timestamptz, observation_id) >
@@ -174,6 +176,7 @@ export class SpotReader {
       referenceObservationId: parent.observation_id,
       observations: selected.map((row) => ({
         observationId: row.observation_id,
+        ...(row.contributor_id ? { contributorId: row.contributor_id } : {}),
         capturedAt: row.metadata.capturedAt,
         receivedAt: row.received_iso,
         image: row.metadata.image,

@@ -1,6 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:rewilding_app/community/community.dart';
+import 'package:rewilding_app/community/community_scope.dart';
+import 'package:rewilding_app/spots/shared_spots.dart';
+import 'package:rewilding_app/spots/shared_spot.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +25,17 @@ import 'package:rewilding_app/captures/saved_captures_screen.dart';
 import 'package:rewilding_app/projects/project.dart';
 
 import '../support/test_tile_provider.dart';
+
+class BlockedSpots extends Fake implements SharedSpots {
+  @override
+  Future<void> checkCaptureAccess(Project project) async =>
+      throw const SpotReadFailure(SpotFailureKind.contributorBlocked);
+}
+
+class TestCommunity extends Fake implements Community {
+  @override
+  String contributorId(String baseUrl, String installationId) => 'a' * 64;
+}
 
 class TestCamera implements CaptureCamera {
   TestCamera(this.source);
@@ -176,6 +192,28 @@ void main() {
   tearDown(() async {
     await library.close();
     await dir.delete(recursive: true);
+  });
+  testWidgets('blocked new spot shows support before camera starts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      CommunityScope(
+        community: TestCommunity(),
+        spots: BlockedSpots(),
+        child: MaterialApp(
+          home: CaptureScreen(
+            project: captureProject,
+            library: library,
+            createTileProvider: () => TestTileProvider(),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byKey(const ValueKey('spot-name')), 'Old oak');
+    await tester.ensureVisible(find.text('Open camera'));
+    await tester.tap(find.text('Open camera'));
+    await waitFor(tester, find.text('support@oxbowapp.io'));
+    expect(camera.openings, 0);
   });
   Future<void> openCamera(
     WidgetTester tester, {

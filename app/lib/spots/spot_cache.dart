@@ -213,6 +213,23 @@ class SpotCache {
     return observations..sort(compareObservations);
   }
 
+  // Earlier clients stored the same immutable photo facts without a contributor.
+  void _checkEnrichment(Object? saved, Map<String, Object> incoming) {
+    if (incoming.remove('contributorId') == null ||
+        jsonEncode(incoming) != saved) {
+      throw const SpotReadFailure(SpotFailureKind.malformed);
+    }
+  }
+
+  Future<void> removeObservation(ScopedSpot selected, String id) async {
+    await database.delete(
+      'shared_observations',
+      where: 'scope = ? AND spot_id = ? AND observation_id = ?',
+      whereArgs: [spotScope(selected.project), selected.spot.spotId, id],
+    );
+    await _removeCachedPhotograph(selected.project, id);
+  }
+
   Future<void> mergeHistory(
     ScopedSpot selected,
     List<PublishedObservation> observations, {
@@ -261,7 +278,13 @@ class SpotCache {
             'payload': payload,
           });
         } else if (existing.single['payload'] != payload) {
-          throw const SpotReadFailure(SpotFailureKind.malformed);
+          _checkEnrichment(existing.single['payload'], observation.toJson());
+          await tx.update(
+            'shared_observations',
+            {'payload': payload},
+            where: 'scope = ? AND spot_id = ? AND observation_id = ?',
+            whereArgs: [scope, selected.spot.spotId, observation.observationId],
+          );
         }
       }
     });
@@ -382,7 +405,13 @@ class SpotCache {
               'payload': payload,
             });
           } else if (rows.single['payload'] != payload) {
-            throw const SpotReadFailure(SpotFailureKind.malformed);
+            _checkEnrichment(rows.single['payload'], spot.toJson());
+            await tx.update(
+              'shared_spots',
+              {'payload': payload},
+              where: 'scope = ? AND spot_id = ?',
+              whereArgs: [scope, spot.spotId],
+            );
           }
         }
       });

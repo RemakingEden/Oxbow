@@ -19,6 +19,7 @@ void main() {
   late CaptureFiles files;
   late CaptureRecord record;
   late CaptureReviewApi api;
+  http.Response? stageFailure;
   final calls = <http.Request>[];
 
   setUp(() async {
@@ -38,7 +39,9 @@ void main() {
       relativePath: '${capture.id}.original',
     );
     calls.clear();
+    stageFailure = null;
     api = CaptureReviewApi(
+      contributorToken: (project) => 'token-${project.installationId}',
       createClient: () => MockClient((request) async {
         calls.add(request);
         if (request.url.path == '/api/v1/project') {
@@ -55,6 +58,9 @@ void main() {
             }),
             200,
           );
+        }
+        if (request.method == 'PUT' && stageFailure != null) {
+          return stageFailure!;
         }
         if (request.method == 'DELETE') return http.Response('', 204);
         return http.Response(
@@ -83,6 +89,10 @@ void main() {
       final put = calls.last;
       expect(put.method, 'PUT');
       expect(put.url.path, '/api/v1/staged-photos/$reviewId');
+      expect(
+        put.headers['x-oxbow-contributor'],
+        'token-${record.intent!.projectId}',
+      );
       expect(put.headers['x-rewilding-installation'], record.intent!.projectId);
       expect(put.headers.containsKey('authorization'), false);
       expect(put.followRedirects, false);
@@ -131,31 +141,28 @@ void main() {
   test(
     'flagged stage returns a distinct failure for the review screen',
     () async {
-      api = CaptureReviewApi(
-        createClient: () => MockClient((request) async {
-          if (request.url.path == '/api/v1/project') {
-            return http.Response(
-              jsonEncode({
-                'installationId': record.intent!.projectId,
-                'name': 'Meadow',
-                'apiVersion': 1,
-                'allowVisitorSpotCreation': true,
-                'map': {
-                  'tileUrl': 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  'attribution': 'OSM',
-                },
-              }),
-              200,
-            );
-          }
-          return http.Response(jsonEncode({'code': 'photo_flagged'}), 422);
-        }),
-        allowLocalHttp: false,
-      );
+      stageFailure = http.Response(jsonEncode({'code': 'photo_flagged'}), 422);
       await expectLater(
         api.stage(record, files),
         throwsA(isA<PhotoFlaggedFailure>()),
       );
     },
   );
+
+  test('blocked contributors see the project upload restriction', () async {
+    stageFailure = http.Response(
+      jsonEncode({'code': 'contributor_blocked'}),
+      403,
+    );
+    await expectLater(
+      api.stage(record, files),
+      throwsA(
+        isA<CaptureFailure>().having(
+          (failure) => failure.message,
+          'message',
+          contains('installation of Oxbow has been blocked'),
+        ),
+      ),
+    );
+  });
 }

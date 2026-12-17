@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../access/administrator_screen.dart';
+import '../access/project_settings_screen.dart';
 import '../captures/capture_library.dart';
 import '../access/administrator_secrets.dart';
 import '../access/project_access_api.dart';
+import '../community/community_scope.dart';
+import '../community/contributor_ids.dart';
 import 'project.dart';
 import 'project_address.dart';
 import 'project_colours.dart';
@@ -209,13 +211,16 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                   icon: const Icon(Icons.refresh),
                 ),
                 IconButton(
-                  key: ValueKey(
-                    'administrator-access-${project.installationId}',
-                  ),
-                  tooltip: 'Administrator access for ${project.name}',
+                  tooltip: 'Remove ${project.name}',
+                  onPressed: controller.busy ? null : () => _remove(project),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+                IconButton(
+                  key: ValueKey('project-settings-${project.installationId}'),
+                  tooltip: 'Settings for ${project.name}',
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(
-                      builder: (_) => AdministratorScreen(
+                      builder: (_) => ProjectSettingsScreen(
                         project: project,
                         api: widget.accessApi,
                         secrets: widget.administratorSecrets,
@@ -223,12 +228,7 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                       ),
                     ),
                   ),
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Remove ${project.name}',
-                  onPressed: controller.busy ? null : () => _remove(project),
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(Icons.settings_outlined),
                 ),
               ],
             ),
@@ -283,13 +283,20 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                   const Text(
                     'Connected projects can be shown or hidden on the home map.',
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _openPrivacyPolicy,
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('Privacy policy'),
-                    ),
+                  Wrap(
+                    spacing: 24,
+                    children: [
+                      TextButton.icon(
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        iconAlignment: IconAlignment.end,
+                        onPressed: _openPrivacyPolicy,
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Privacy policy'),
+                      ),
+                      if (controller.projects.isNotEmpty &&
+                          CommunityScope.maybeOf(context) != null)
+                        ContributorIds(projects: controller.projects.toList()),
+                    ],
                   ),
                   const SizedBox(height: 20),
                   TextField(

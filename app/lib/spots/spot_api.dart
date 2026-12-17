@@ -6,6 +6,9 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import '../api_contract_limits.dart';
+import '../captures/capture_record.dart';
+import '../captures/capture_response.dart';
+import '../community/photo_report.dart';
 import '../access/administrator_secret_format.dart';
 import '../projects/project.dart';
 import '../projects/project_api.dart';
@@ -14,6 +17,8 @@ import 'published_observation.dart';
 import 'stabilisation_status.dart';
 import 'spot_description.dart';
 import 'removed_spot.dart';
+
+part 'report_api.dart';
 
 class _SpotAttempt {
   _SpotAttempt(this.client);
@@ -38,10 +43,12 @@ class SpotApi {
     required this._createClient,
     required this._allowLocalHttp,
     this._deadline = apiRequestTimeout,
+    this._contributorToken,
   });
   final http.Client Function() _createClient;
   final bool _allowLocalHttp;
   final Duration _deadline;
+  final String? Function(Project)? _contributorToken;
   final _active = <_SpotAttempt>{};
   bool _closed = false;
   final _administratorSecrets = <String, String>{};
@@ -63,6 +70,18 @@ class SpotApi {
         return SpotDescription.fromJson(json, project, spotId);
       });
 
+  Future<void> checkCaptureAccess(Project project) =>
+      _read(project, (attempt) async {
+        final response = await _get(
+          attempt,
+          project,
+          '/api/v1/access',
+          contributorToken: _contributorToken?.call(project),
+          useSavedSecret: false,
+        );
+        await _bytes(attempt, response, 8192);
+      });
+
   Future<int> captureAvailability(
     Project project,
     String spotId, {
@@ -72,6 +91,7 @@ class SpotApi {
       attempt,
       project,
       '/api/v1/spots/$spotId/capture-availability',
+      contributorToken: _contributorToken?.call(project),
       administratorSecret: administratorSecret,
     );
     final bytes = await _bytes(attempt, response, 8192);
@@ -182,6 +202,9 @@ class SpotApi {
     Project project,
     String suffix, {
     bool feed = false,
+    bool useSavedSecret = true,
+    bool photoPreview = false,
+    String? contributorToken,
     String? administratorSecret,
   }) async {
     attempt.check();
@@ -191,18 +214,28 @@ class SpotApi {
       abortTrigger: attempt.cancelled.future,
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
+    if (contributorToken != null) {
+      request.headers['X-Oxbow-Contributor'] = contributorToken;
+    }
     final secret =
-        administratorSecret ?? _administratorSecrets[spotScope(project)];
+        administratorSecret ??
+        (useSavedSecret ? _administratorSecrets[spotScope(project)] : null);
     if (secret != null && !suffix.startsWith('/api/v1/spots?')) {
       request.headers['Authorization'] = administratorAuthorization(secret);
     }
     final response = await attempt.client.send(request);
     attempt.check();
+    if (response.statusCode == 403 &&
+        contributorToken != null &&
+        await captureErrorCode(response.stream) == 'contributor_blocked') {
+      throw const SpotReadFailure(SpotFailureKind.contributorBlocked);
+    }
     if (response.statusCode != 200) {
       throw SpotReadFailure(switch (response.statusCode) {
         409 => SpotFailureKind.identity,
         401 || 403 => SpotFailureKind.access,
         404 when feed => SpotFailureKind.unsupported,
+        404 || 410 when photoPreview => SpotFailureKind.expired,
         >= 300 && < 400 => SpotFailureKind.identity,
         _ => SpotFailureKind.unavailable,
       });
@@ -457,7 +490,9 @@ class SpotApi {
             'capturedAt': metadata['capturedAt'],
             'image': metadata['image'],
           });
-          if (jsonEncode(actual.toJson()) != jsonEncode(spot.toJson()) ||
+          // Contributor attribution comes from the feed, outside the capture manifest.
+          final expected = spot.toJson()..remove('contributorId');
+          if (jsonEncode(actual.toJson()) != jsonEncode(expected) ||
               receipt['installationId'] != project.installationId ||
               receipt['observationId'] != spot.observationId ||
               receipt['checksum'] != spot.image.checksum ||

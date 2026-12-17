@@ -1,24 +1,27 @@
-import 'dart:io';
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:flutter_map/flutter_map.dart';
 
 import '../api_contract_limits.dart';
+import '../community/guidelines.dart';
+import '../community/community_scope.dart';
 import '../projects/project.dart';
-import 'capture_camera.dart';
-import 'capture_library.dart';
-import 'capture_record.dart';
-import 'capture_session.dart';
-import 'capture_review_screen.dart';
-import 'saved_captures_screen.dart';
-import 'spot_location_screen.dart';
 import '../spots/shared_spot.dart';
 import '../spots/spot_description_hint.dart';
+import 'capture_camera.dart';
+import 'capture_blocked_dialog.dart';
+import 'capture_library.dart';
+import 'capture_record.dart';
+import 'capture_review_screen.dart';
+import 'capture_session.dart';
 import 'repeat_capture.dart';
+import 'saved_captures_screen.dart';
+import 'spot_location_screen.dart';
 
 part 'capture_screen_layout.dart';
 
@@ -31,11 +34,13 @@ class CaptureScreen extends StatefulWidget {
     this.spots = const [],
     this.createTileProvider,
     this.onSpotCreated,
-  }) : repeatTarget = null;
+  }) : repeatTarget = null,
+       accessChecked = false;
   CaptureScreen.repeat({
     super.key,
     required this.library,
     required RepeatCaptureTarget target,
+    this.accessChecked = false,
   }) : project = target.project,
        repeatTarget = target,
        spots = const [],
@@ -46,6 +51,7 @@ class CaptureScreen extends StatefulWidget {
   final TileProvider Function()? createTileProvider;
   final ValueChanged<CaptureRecord>? onSpotCreated;
   final RepeatCaptureTarget? repeatTarget;
+  final bool accessChecked;
   final Project project;
   final CaptureLibrary library;
   final DateTime Function()? now;
@@ -297,6 +303,23 @@ class _CaptureScreenState extends State<CaptureScreen>
       _sensorsPermissionDenied = false;
     });
     try {
+      final scope = CommunityScope.maybeOf(context);
+      if (scope != null && (!widget.accessChecked || _opened)) {
+        try {
+          await scope.spots.checkCaptureAccess(widget.project);
+        } on SpotReadFailure catch (error) {
+          if (!mounted || !_active) return;
+          if (error.kind == SpotFailureKind.contributorBlocked) {
+            await showCaptureBlockedDialog(context, widget.project);
+            if (mounted && widget.repeatTarget != null) {
+              Navigator.of(context).pop();
+            }
+            return;
+          }
+          // Preserve offline capture. The server checks again before publication.
+          if (error.kind != SpotFailureKind.unavailable) rethrow;
+        }
+      }
       if (!mounted || !_active) return;
       _opened = true;
       _camera ??= widget.library.createCamera();
@@ -349,6 +372,8 @@ class _CaptureScreenState extends State<CaptureScreen>
     if (_busy || !_ready || _attempt != null || !widget.library.ready) {
       return;
     }
+    if (!await ensureGuidelinesAccepted(context)) return;
+    if (!mounted) return;
     setState(() {
       _error = null;
     });

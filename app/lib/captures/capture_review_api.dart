@@ -12,6 +12,8 @@ import '../projects/project.dart';
 import '../access/administrator_secrets.dart';
 import 'capture_files.dart';
 import 'capture_record.dart';
+import 'capture_response.dart';
+import 'capture_upload.dart';
 
 class ReviewMethodResult {
   const ReviewMethodResult(this.method, this.status, this.code);
@@ -30,6 +32,10 @@ class ReviewStatus {
           methods.every((method) => method.status != 'processing'));
 }
 
+class ContributorBlockedFailure extends CaptureFailure {
+  const ContributorBlockedFailure() : super(contributorBlockedMessage);
+}
+
 class PhotoFlaggedFailure extends CaptureFailure {
   const PhotoFlaggedFailure()
     : super(
@@ -39,10 +45,12 @@ class PhotoFlaggedFailure extends CaptureFailure {
 
 class CaptureReviewApi {
   CaptureReviewApi({
+    this._contributorToken,
     required this.createClient,
     required this.allowLocalHttp,
     this.secrets,
   });
+  final String? Function(Project)? _contributorToken;
   final http.Client Function() createClient;
   final bool allowLocalHttp;
   final AdministratorSecrets? secrets;
@@ -107,6 +115,10 @@ class CaptureReviewApi {
       final request = http.MultipartRequest('PUT', _uri(intent))
         ..followRedirects = false;
       request.headers['Accept'] = 'application/json';
+      final token = _contributorToken?.call(project);
+      if (token != null) {
+        request.headers['X-Oxbow-Contributor'] = token;
+      }
       request.headers['X-Rewilding-Installation'] = intent.projectId;
       String? secret;
       try {
@@ -164,24 +176,13 @@ class CaptureReviewApi {
 
   Future<ReviewStatus> _parse(http.StreamedResponse response) async {
     if (response.statusCode != 200) {
-      if (response.statusCode == 422) {
-        final bytes = await response.stream.toBytes();
-        if (bytes.length <= maxUploadReceiptBytes) {
-          try {
-            final body = jsonDecode(utf8.decode(bytes));
-            if (body is Map<String, dynamic> &&
-                body['code'] == 'photo_flagged') {
-              throw const PhotoFlaggedFailure();
-            }
-          } on PhotoFlaggedFailure {
-            rethrow;
-          } catch (_) {
-            // An invalid response stays a failed review check.
-          }
-        }
-        throw const CaptureFailure('Review checks are unavailable.');
+      final code = await captureErrorCode(response.stream);
+      if (response.statusCode == 403 && code == 'contributor_blocked') {
+        throw const ContributorBlockedFailure();
       }
-      await response.stream.drain<void>();
+      if (response.statusCode == 422 && code == 'photo_flagged') {
+        throw const PhotoFlaggedFailure();
+      }
       if (response.statusCode == 429) {
         throw const CaptureFailure(
           'This project has reached its daily photo limit. Retry after the limit resets.',

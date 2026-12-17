@@ -1,5 +1,5 @@
-import 'dart:io';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -8,20 +8,22 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../access/administrator_secrets.dart';
 import '../access/project_access_api.dart';
-import 'spot_description.dart';
-import 'spot_description_editor.dart';
-
-import 'shared_spot.dart';
-import 'shared_spots.dart';
-import 'spot_photo_timeline.dart';
-import 'spot_load_message.dart';
-import 'removed_spot.dart';
-import 'published_observation.dart';
+import '../captures/capture_blocked_dialog.dart';
 import '../captures/capture_library.dart';
-import '../captures/capture_screen.dart';
 import '../captures/capture_record.dart';
+import '../captures/capture_screen.dart';
 import '../captures/capture_upload.dart';
 import '../captures/repeat_capture.dart';
+import '../community/community_scope.dart';
+import '../community/guidelines.dart';
+import 'published_observation.dart';
+import 'removed_spot.dart';
+import 'shared_spot.dart';
+import 'shared_spots.dart';
+import 'spot_description.dart';
+import 'spot_description_editor.dart';
+import 'spot_load_message.dart';
+import 'spot_photo_timeline.dart';
 
 class SpotDetailScreen extends StatefulWidget {
   const SpotDetailScreen({
@@ -297,6 +299,17 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
   Future<void> _takeAnotherPhoto() async {
     final captures = widget.captureLibrary;
     final file = _reference;
+    if (CommunityScope.maybeOf(context)?.community.hidden(
+          widget.selected.project,
+          widget.selected.spot.observationId,
+          widget.selected.spot.contributorId,
+        ) ==
+        true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The reference photo is hidden.')),
+      );
+      return;
+    }
     if (captures == null || file == null || _starting) return;
     final revision = _revision;
     final selected = widget.selected;
@@ -356,12 +369,20 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
       if (!mounted || revision != _revision) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              CaptureScreen.repeat(library: captures, target: target),
+          builder: (_) => CaptureScreen.repeat(
+            library: captures,
+            target: target,
+            accessChecked: true,
+          ),
         ),
       );
     } catch (error) {
       if (mounted && revision == _revision) {
+        if (error is SpotReadFailure &&
+            error.kind == SpotFailureKind.contributorBlocked) {
+          await showCaptureBlockedDialog(context, widget.selected.project);
+          return;
+        }
         setState(
           () => _captureError = error is CaptureFailure ? error.message : 'Could not start repeat capture. Existing photographs were retained.',
         );
@@ -638,7 +659,11 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
                       uploadBusy: uploads?.busy ?? false,
                       onRetryUpload: uploads == null
                           ? null
-                          : (record) => uploads.sync(retryId: record.id),
+                          : (record) => retryCaptureUploads(
+                              context,
+                              uploads,
+                              retryId: record.id,
+                            ),
                       onCancelUpload: uploads == null ? null : _cancelRepeat,
                       onDeletePhoto:
                           _administratorSecret != null &&

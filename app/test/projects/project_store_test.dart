@@ -1,5 +1,10 @@
 import 'dart:io';
+
+import 'package:rewilding_app/captures/capture_record.dart' show isCaptureId;
+
 import 'dart:convert';
+
+import 'package:rewilding_app/community/community.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -22,6 +27,69 @@ void main() {
   tearDown(() async {
     await store.database.close();
     await directory.delete(recursive: true);
+  });
+  test(
+    'local hiding and restoring are scoped and independent of blocking',
+    () async {
+      final a = Project.fromJson(discovery(), 'https://a.example');
+      final b = Project.fromJson(discovery(), 'https://b.example');
+      final community = await Community.open(store.database);
+      await community.hide(a, 'one', null);
+      await community.hide(a, 'two', 'author');
+      await community.hide(b, 'one', null);
+      expect(community.hiddenPhotoIds(a), ['one']);
+      expect(community.hiddenContributorIds(b), isEmpty);
+      await community.unhide(a, 'one');
+      expect(community.hidden(a, 'one', 'author'), isTrue);
+      await community.unhideContributor(a, 'author');
+      final reopened = await Community.open(store.database);
+      expect(reopened.hiddenPhotoIds(a), isEmpty);
+      expect(reopened.hiddenContributorIds(a), isEmpty);
+      expect(reopened.hiddenPhotoIds(b), ['one']);
+    },
+  );
+  test(
+    'a missing photo stays hidden after restart until explicitly restored',
+    () async {
+      final project = Project.fromJson(discovery(), 'https://a.example');
+      final community = await Community.open(store.database);
+      await community.hide(project, 'one', null);
+      await community.setPhotoMissing(project, 'one', true);
+      final reopened = await Community.open(store.database);
+      expect(reopened.photoMissing(project, 'one'), isTrue);
+      expect(reopened.hidden(project, 'one', null), isTrue);
+      await reopened.setPhotoMissing(project, 'one', false);
+      expect(reopened.photoMissing(project, 'one'), isFalse);
+      expect(reopened.hidden(project, 'one', null), isTrue);
+    },
+  );
+  test('guidelines acceptance applies across projects and restarts', () async {
+    final community = await Community.open(store.database);
+    expect(community.guidelinesAccepted, isFalse);
+    await community.acceptGuidelines();
+    await store.database.close();
+    store = await ProjectStore.open(databaseFactoryFfi, file);
+    expect((await Community.open(store.database)).guidelinesAccepted, isTrue);
+  });
+  test('contributor identity and blocking survive restart and stay project specific', () async {
+    final a = Project.fromJson(discovery(), 'https://a.example');
+    final b = Project.fromJson(discovery(), 'https://b.example');
+    final first = await Community.open(store.database);
+    expect(isCaptureId(first.token(a)), isTrue);
+    expect(first.token(a), isNot(first.token(b)));
+    await first.hide(a, 'photo', 'author');
+    await store.database.close();
+    store = await ProjectStore.open(databaseFactoryFfi, file);
+    final next = await Community.open(store.database);
+    expect(next.token(a), first.token(a));
+    expect(next.hidden(a, 'another', 'author'), isTrue);
+    expect(next.hidden(a, 'photo', 'author'), isTrue);
+    expect(next.hiddenPhotoIds(a), isEmpty);
+    expect(next.hiddenContributorIds(a), ['author']);
+    await next.unhideContributor(a, 'author');
+    expect(next.hidden(a, 'photo', 'author'), isFalse);
+    expect(next.hidden(b, 'photo', 'author'), isFalse);
+    expect(next.hidden(a, 'another', null), isFalse);
   });
   test(
     'version-one upgrade preserves all projects and persists distinct colours',

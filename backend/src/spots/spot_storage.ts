@@ -208,6 +208,7 @@ export class SpotStorage {
     value: unknown,
     bytes: Buffer,
     reserveQuota?: () => Promise<void>,
+    author: string | null = null,
   ): Promise<Receipt> {
     return this.saveCapture(
       spotId,
@@ -219,6 +220,7 @@ export class SpotStorage {
       [],
       false,
       reserveQuota,
+      author,
     );
   }
   saveRepeat(
@@ -228,6 +230,7 @@ export class SpotStorage {
     bytes: Buffer,
     isAdministrator = false,
     reserveQuota?: () => Promise<void>,
+    author: string | null = null,
   ): Promise<Receipt> {
     return this.saveCapture(
       spotId,
@@ -239,6 +242,7 @@ export class SpotStorage {
       [],
       isAdministrator,
       reserveQuota,
+      author,
     );
   }
 
@@ -250,6 +254,7 @@ export class SpotStorage {
     repeat: boolean,
     reviewOutcomes: readonly ReviewOutcome[],
     isAdministrator = false,
+    author: string | null = null,
   ): Promise<Receipt> {
     const metadata = parseManifest(value, { repeat });
     const staged = await this.files.stageFromReview(
@@ -268,6 +273,8 @@ export class SpotStorage {
         staged,
         reviewOutcomes,
         isAdministrator,
+        undefined,
+        author,
       );
     } catch (error) {
       if (
@@ -295,6 +302,7 @@ export class SpotStorage {
     reviewOutcomes: readonly ReviewOutcome[] = [],
     isAdministrator = false,
     reserveQuota?: () => Promise<void>,
+    author: string | null = null,
   ): Promise<Receipt> {
     if (
       !validId(spotId) ||
@@ -434,7 +442,7 @@ export class SpotStorage {
           }
           return (
             await client.query<ObservationRow>(
-              "INSERT INTO observations (spot_id,observation_id,kind,metadata,fingerprint,staged_name,state,received_at) VALUES ($1,$2,$3,$4,$5,$6,'pending',CASE WHEN $3 = 'baseline' THEN (SELECT received_at FROM spot_baselines WHERE spot_id = $1) ELSE clock_timestamp() END) RETURNING *",
+              "INSERT INTO observations (spot_id,observation_id,kind,metadata,fingerprint,staged_name,contributor_id,state,received_at) VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',CASE WHEN $3 = 'baseline' THEN (SELECT received_at FROM spot_baselines WHERE spot_id = $1) ELSE clock_timestamp() END) RETURNING *",
               [
                 spotId,
                 metadata.observationId,
@@ -442,6 +450,7 @@ export class SpotStorage {
                 metadata,
                 identity,
                 staged,
+                author,
               ],
             )
           ).rows[0]!;

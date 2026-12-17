@@ -2,15 +2,29 @@ package com.oxbowapp.oxbow
 
 import android.content.pm.PackageManager
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
+    private val administratorClipboard by lazy { AdministratorClipboard(this) }
     private var pendingSensorsRequest: MethodChannel.Result? = null
     private var captureGallery: CaptureGallery? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.oxbowapp.oxbow/administrator")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "copyPassword") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val password = call.argument<String>("password")
+                val seconds = call.argument<Int>("expirySeconds")
+                result.success(
+                    password != null && seconds != null && seconds in 1..300 &&
+                        administratorClipboard.copy(password, seconds * 1000L)
+                )
+            }
         captureGallery = CaptureGallery(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SENSORS_CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -52,7 +66,13 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) administratorClipboard.checkExpiry()
+    }
+
     override fun onDestroy() {
+        administratorClipboard.close()
         captureGallery?.close()
         super.onDestroy()
     }

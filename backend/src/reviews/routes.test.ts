@@ -14,6 +14,7 @@ import { ReviewWorker } from "./review_worker.js";
 import { ClaimStore } from "../stabilisation/claim_store.js";
 import sharp from "sharp";
 
+const testContributor = randomUUID();
 const config = (root: string, enabled = false) =>
   readConfig({
     DATABASE_URL: "postgres://localhost/test",
@@ -43,7 +44,10 @@ function multipart(
     },
   };
   return {
-    headers: { "content-type": `multipart/form-data; boundary=${boundary}` },
+    headers: {
+      "x-oxbow-contributor": testContributor,
+      "content-type": `multipart/form-data; boundary=${boundary}`,
+    },
     payload: Buffer.concat([
       Buffer.from(
         `--${boundary}\r\nContent-Disposition: form-data; name="metadata"\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Disposition: form-data; name="image"; filename="photo.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
@@ -394,7 +398,10 @@ test("confirmation links the staged JPEG and reuses finished alignment output", 
     const first = await app.inject({
       method: "POST",
       url: `/api/v1/staged-photos/${reviewId}/confirm`,
-      headers: { "x-rewilding-installation": f.id },
+      headers: {
+        "x-oxbow-contributor": testContributor,
+        "x-rewilding-installation": f.id,
+      },
       payload: confirmation,
     });
     assert.equal(first.statusCode, 200, first.body);
@@ -404,7 +411,10 @@ test("confirmation links the staged JPEG and reuses finished alignment output", 
         await app.inject({
           method: "POST",
           url: `/api/v1/staged-photos/${reviewId}/confirm`,
-          headers: { "x-rewilding-installation": f.id },
+          headers: {
+            "x-oxbow-contributor": testContributor,
+            "x-rewilding-installation": f.id,
+          },
           payload: confirmation,
         })
       ).json(),
@@ -495,7 +505,10 @@ test("confirmation promotes pending checks without reuploading", async () => {
     const result = await app.inject({
       method: "POST",
       url: `/api/v1/staged-photos/${reviewId}/confirm`,
-      headers: { "x-rewilding-installation": f.id },
+      headers: {
+        "x-oxbow-contributor": testContributor,
+        "x-rewilding-installation": f.id,
+      },
       payload: { spotId, metadata: photo },
     });
     assert.equal(result.statusCode, 200, result.body);
@@ -593,7 +606,10 @@ test("staging a new spot needs no administrator credential even when publication
         await app.inject({
           method: "POST",
           url: `/api/v1/staged-photos/${id}/confirm`,
-          headers: { "x-rewilding-installation": f.id },
+          headers: {
+            "x-oxbow-contributor": testContributor,
+            "x-rewilding-installation": f.id,
+          },
           payload: confirmation,
         })
       ).statusCode,
@@ -605,6 +621,7 @@ test("staging a new spot needs no administrator credential even when publication
           method: "POST",
           url: `/api/v1/staged-photos/${id}/confirm`,
           headers: {
+            "x-oxbow-contributor": testContributor,
             "x-rewilding-installation": f.id,
             authorization: `Bearer ${"a".repeat(64)}`,
           },

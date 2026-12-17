@@ -66,7 +66,7 @@ is $25/month for the service, making the estimated total $32.55/month.
    project name. Copy only the base URL into Oxbow's **Projects → Join
    project** screen.
 4. To create spots when visitor spot creation is restricted, type the same
-   password into Oxbow's **Administrator access** screen. Keep it private and
+   password into Oxbow's **Project settings** screen. Keep it private and
    save it in a password manager. It is the credential for this project alone.
 
 Render prompts for the password during the first Blueprint deployment; it

@@ -18,6 +18,35 @@ import 'history_fixtures.dart' show observation, repeatId;
 
 import 'package:rewilding_app/spots/published_observation.dart';
 
+class _DelayedReferenceCache extends SpotCache {
+  _DelayedReferenceCache(super.database, super.root);
+
+  final started = Completer<void>();
+  final resume = Completer<void>();
+  final events = <String>[];
+
+  @override
+  Future<File> saveReference(
+    Project project,
+    PublishedSpot spot,
+    List<int> bytes,
+  ) async {
+    started.complete();
+    try {
+      await resume.future;
+      return await super.saveReference(project, spot, bytes);
+    } finally {
+      events.add('write settled');
+    }
+  }
+
+  @override
+  Future<void> close() {
+    events.add('cache closed');
+    return super.close();
+  }
+}
+
 class FakeSpotApi implements SpotApi {
   @override
   void setAdministratorSecret(Project project, String? secret) {}
@@ -351,6 +380,23 @@ void main() {
       expect(library!.error, isNull);
     },
   );
+  for (final fail in [false, true]) {
+    test('close drains pending reference writes (failure: $fail)', () async {
+      final delayed = _DelayedReferenceCache(cache.database, cache.root);
+      library = SharedSpots(openCache: () async => delayed, api: api);
+      await library!.updateProjects([meadow]);
+      await delayed.started.future;
+      final closing = library!.close();
+      await Future<void>.delayed(Duration.zero);
+      if (fail) {
+        delayed.resume.completeError(const FileSystemException('full'));
+      } else {
+        delayed.resume.complete();
+      }
+      await closing;
+      expect(delayed.events, ['write settled', 'cache closed']);
+    });
+  }
   test('close rejects late network results without cache writes', () async {
     final gate = Completer<List<PublishedSpot>>(), started = Completer<void>();
     api.handler = (_) {

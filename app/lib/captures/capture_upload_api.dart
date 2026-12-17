@@ -9,9 +9,11 @@ import 'package:http/http.dart' as http;
 import '../api_contract_limits.dart';
 import '../access/administrator_secret_format.dart';
 import '../access/administrator_secrets.dart';
+import '../projects/project.dart';
 import '../projects/project_api.dart';
 import 'capture_files.dart';
 import 'capture_record.dart';
+import 'capture_response.dart';
 import 'capture_upload.dart';
 
 class _UploadAttempt {
@@ -33,11 +35,13 @@ class _UploadAttempt {
 
 class CaptureUploadApi {
   CaptureUploadApi({
+    this._contributorToken,
     required this._createClient,
     required this._secrets,
     required this._allowLocalHttp,
     this._deadline = apiRequestTimeout,
   });
+  final String? Function(Project)? _contributorToken;
   final http.Client Function() _createClient;
   final AdministratorSecrets _secrets;
   final bool _allowLocalHttp;
@@ -230,6 +234,10 @@ class CaptureUploadApi {
       )..followRedirects = false;
       confirm.headers['Accept'] = 'application/json';
       confirm.headers['Content-Type'] = 'application/json';
+      final token = _contributorToken?.call(project);
+      if (token != null) {
+        confirm.headers['X-Oxbow-Contributor'] = token;
+      }
       confirm.headers['X-Rewilding-Installation'] = intent.projectId;
       if (secret != null) {
         confirm.headers['Authorization'] = administratorAuthorization(secret);
@@ -256,6 +264,10 @@ class CaptureUploadApi {
         abortTrigger: attempt.aborted.future,
       )..followRedirects = false;
       request.headers['Accept'] = 'application/json';
+      final token = _contributorToken?.call(project);
+      if (token != null) {
+        request.headers['X-Oxbow-Contributor'] = token;
+      }
       request.headers['X-Rewilding-Installation'] = intent.projectId;
       if (secret != null) {
         request.headers['Authorization'] = administratorAuthorization(secret);
@@ -273,37 +285,15 @@ class CaptureUploadApi {
     }
     attempt.check();
     if (response.statusCode != 200) {
-      if (response.statusCode == 422) {
-        final body = await response.stream.toBytes();
-        if (body.length <= 8192) {
-          try {
-            final value = jsonDecode(utf8.decode(body));
-            if (value is Map<String, dynamic> &&
-                value['code'] == 'photo_flagged') {
-              throw const CaptureUploadFailure(UploadFailureKind.flagged);
-            }
-          } on CaptureUploadFailure {
-            rethrow;
-          } catch (_) {
-            // A malformed response stays an invalid-photo error.
-          }
-        }
+      final code = await captureErrorCode(response.stream);
+      if (response.statusCode == 403 && code == 'contributor_blocked') {
+        throw const CaptureUploadFailure(UploadFailureKind.contributorBlocked);
       }
-      if (response.statusCode == 429) {
-        final body = await response.stream.toBytes();
-        if (body.length <= 8192) {
-          try {
-            final value = jsonDecode(utf8.decode(body));
-            if (value is Map<String, dynamic> &&
-                value['code'] == 'spot_cooldown') {
-              throw const CaptureUploadFailure(UploadFailureKind.cooldown);
-            }
-          } on CaptureUploadFailure {
-            rethrow;
-          } catch (_) {
-            /* A malformed rate response remains a quota failure. */
-          }
-        }
+      if (response.statusCode == 422 && code == 'photo_flagged') {
+        throw const CaptureUploadFailure(UploadFailureKind.flagged);
+      }
+      if (response.statusCode == 429 && code == 'spot_cooldown') {
+        throw const CaptureUploadFailure(UploadFailureKind.cooldown);
       }
       throw CaptureUploadFailure(switch (response.statusCode) {
         401 => UploadFailureKind.credentials,

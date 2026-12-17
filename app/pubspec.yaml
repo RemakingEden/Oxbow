@@ -22,6 +22,7 @@ dependencies:
   flutter_markdown_plus: ^1.0.12
   image: ^4.5.4
   app_links: ^7.2.2
+  local_auth: ^3.0.0
 dev_dependencies:
   integration_test:
     sdk: flutter

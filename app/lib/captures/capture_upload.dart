@@ -1,3 +1,9 @@
+const supportEmail = 'support@oxbowapp.io';
+const blockedExplanation =
+    'This installation of Oxbow has been blocked from taking photos for this project.';
+const contributorBlockedMessage =
+    '$blockedExplanation For help, email $supportEmail.';
+
 enum UploadState { pending, uploading, uploaded, failed }
 
 enum UploadFailureKind {
@@ -17,6 +23,7 @@ enum UploadFailureKind {
   quota,
   cooldown,
   flagged,
+  contributorBlocked,
 }
 
 class CaptureUploadFailure implements Exception {
@@ -31,14 +38,15 @@ class CaptureUploadFailure implements Exception {
   ].contains(kind);
   String get message => switch (kind) {
     UploadFailureKind.network => 'Could not reach this project. Your original is safe on this phone. Retry when connected.',
-    UploadFailureKind.credentials => 'Administrator access is required or was rejected. Open Projects to check access, then retry.',
-    UploadFailureKind.permission => 'This project currently requires administrator access to create spots. Check access in Projects, then retry.',
+    UploadFailureKind.credentials => 'Administrator access is required or was rejected. Open Project settings, then retry.',
+    UploadFailureKind.permission => 'This project currently requires administrator access to create spots. Open Project settings, then retry.',
     UploadFailureKind.identity => 'The project identity or address changed. Check its connection before retrying. This photograph has not been redirected.',
     UploadFailureKind.conflict => 'The project identity or saved spot conflicts with this capture. Check the project before retrying.',
     UploadFailureKind.spotUnavailable => 'This spot or its repeat-upload endpoint is unavailable. Check the project or update its backend, then retry.',
     UploadFailureKind.spotRemoved => 'This spot is being deleted. This photo remains on your phone and cannot be uploaded.',
     UploadFailureKind.quota => 'This project has reached its daily photo limit. Your original is safe on this phone. Retry after the limit resets.',
     UploadFailureKind.cooldown => 'This spot needs a little more time before another photo can be added. Your photo is saved on this phone; try again later.',
+    UploadFailureKind.contributorBlocked => contributorBlockedMessage,
     UploadFailureKind.flagged => 'This photo was flagged as potentially explicit and was not uploaded. Please take another photo.',
     UploadFailureKind.unsupported =>
       'This project backend needs an update to accept photo uploads.',

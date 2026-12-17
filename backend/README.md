@@ -216,3 +216,35 @@ docker rm -f oxbow-test-db
 ```
 
 Tests use `TEST_DATABASE_URL` when set. Schema changes go in a new numbered migration; startup serializes migrations with a PostgreSQL advisory lock. Follow the [code style guide](../docs/code-style.md) and update the [OpenAPI contract](../api/openapi.yaml) when wire behavior changes.
+
+## Moderating project photos
+
+Upgrade the backend and apply migration 013 before distributing the new app.
+Back up the database and photos first. Use the matching backend version to
+restore an older backup, then upgrade. Older servers cannot receive reports.
+
+Assign an administrator to check **Project settings → Reported photos**
+regularly and respond promptly. The queue shows the oldest 50 reported photos
+first. Duplicate reasons are combined. Review the image and reasons, then
+dismiss unfounded reports or act on abuse. Use **Block uploads** before
+removing content if needed. Blocking leaves the report open for review.
+Deleting a repeat photo is permanent. Removing a first photo hides the whole
+spot and starts the usual spot removal period. A restored spot can bring
+unresolved reports back into the queue.
+
+The app’s photo menu lets viewers report or hide a photo or an identified
+contributor. Hiding applies only to this device. Administrators can review
+and lift project upload blocks under **Project settings → Blocked users**.
+
+Upgrading requires a matching client. Staging, confirmation, direct uploads
+and reports require a lowercase UUIDv4 in the `X-Oxbow-Contributor` header.
+Only its SHA-256 digest is public. The server rejects reports against the
+same contributor ID. An upload block still allows reporting other users.
+The app sends the UUID during camera checks too. Browsing and ordinary
+access discovery remain available without a token.
+
+This identifies an installation within a project. There is no account.
+A new token creates a new identity. Blocks from earlier test builds still
+refer to their former IDs. Older photos without an ID support individual
+moderation only. Keep a public contact route available for concerns about
+project operators or older servers.
