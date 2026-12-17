@@ -24,6 +24,12 @@ class ReportService {
       await _secrets.read(_project) ??
       (throw const SpotReadFailure(SpotFailureKind.access));
 
+  Future<BlockedContributorPage> blockedUsers({String? after}) async =>
+      _api.blockedContributors(_project, await _secret(), after: after);
+
+  Future<void> unblockUploads(String contributorId) async =>
+      _api.unblockUploads(_project, contributorId, await _secret());
+
   Future<List<PhotoReport>> load() async =>
       _api.reports(_project, await _secret());
 

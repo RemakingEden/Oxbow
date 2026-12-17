@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../projects/project.dart';
+import '../community/blocked_users.dart';
+import '../community/community_scope.dart';
 import '../community/hidden_photos.dart';
 import '../community/reports.dart';
 import 'administrator_secrets.dart';
@@ -189,7 +191,7 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                   iconColor: Theme.of(context).colorScheme.primary,
                   title: const Text('Hidden photos'),
                   subtitle: const Text(
-                    'Photos and contributors hidden on this device',
+                    'Photos and users hidden on this device',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(
@@ -214,6 +216,26 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                             ReportQueue(widget.project, widget.secrets),
                       ),
                     ),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: const Icon(Icons.person_off_outlined),
+                    iconColor: Theme.of(context).colorScheme.primary,
+                    title: const Text('Blocked users'),
+                    subtitle: const Text(
+                      'Users blocked from uploading to this project',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      final service = CommunityScope.of(context).spots
+                          .reportQueue(widget.project, widget.secrets);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => BlockedUsers(service),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ],

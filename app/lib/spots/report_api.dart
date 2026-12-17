@@ -1,6 +1,76 @@
 part of 'spot_api.dart';
 
+typedef BlockedContributorPage = ({
+  List<String> contributors,
+  String? nextCursor,
+});
+
 extension ReportApi on SpotApi {
+  Future<BlockedContributorPage> blockedContributors(
+    Project project,
+    String secret, {
+    String? after,
+  }) async {
+    readContributorId(after);
+    return _read(project, (attempt) async {
+      final response = await _get(
+        attempt,
+        project,
+        '/api/v1/admin/blocked-contributors${after == null ? '' : '?after=$after'}',
+        administratorSecret: secret,
+      );
+      final bytes = await _bytes(attempt, response, maxJsonPageBytes);
+      const pageSize = 50;
+      try {
+        final data = jsonDecode(utf8.decode(bytes));
+        if (data
+            case {
+              'contributors': List<dynamic> values,
+              'nextCursor': final cursor,
+            }
+            when values.length <= pageSize) {
+          final contributors = <String>[];
+          var previous = after;
+          for (final value in values) {
+            final contributor = readContributorId(value);
+            if (contributor == null ||
+                (previous != null && contributor.compareTo(previous) <= 0)) {
+              throw const FormatException();
+            }
+            contributors.add(contributor);
+            previous = contributor;
+          }
+          final nextCursor = readContributorId(cursor);
+          if (nextCursor != null &&
+              (contributors.isEmpty || nextCursor != contributors.last)) {
+            throw const FormatException();
+          }
+          return (
+            contributors: List<String>.unmodifiable(contributors),
+            nextCursor: nextCursor,
+          );
+        }
+        throw const FormatException();
+      } on FormatException {
+        throw const SpotReadFailure(SpotFailureKind.malformed);
+      }
+    });
+  }
+
+  Future<void> unblockUploads(
+    Project project,
+    String contributorId,
+    String secret,
+  ) async {
+    readContributorId(contributorId);
+    await _reportAction(
+      project,
+      'DELETE',
+      'admin/blocked-contributors/$contributorId',
+      secret: secret,
+    );
+  }
+
   Future<List<PhotoReport>> reports(Project project, String secret) =>
       _read(project, (attempt) async {
         final response = await _get(
