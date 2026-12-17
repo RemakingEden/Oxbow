@@ -529,6 +529,19 @@ void main() {
     await tester.pump();
     expect(copiedAddress, address);
   });
+  testWidgets('project actions show refresh, remove, then settings', (
+    tester,
+  ) async {
+    await seed(tester);
+    await mount(tester);
+    await picker(tester);
+
+    final refresh = tester.getCenter(find.byTooltip('Refresh Meadow')).dx;
+    final remove = tester.getCenter(find.byTooltip('Remove Meadow')).dx;
+    final settings = tester.getCenter(find.byTooltip('Settings for Meadow')).dx;
+    expect(refresh, lessThan(remove));
+    expect(remove, lessThan(settings));
+  });
   testWidgets(
     'removing a project requires confirmation and forgets its access',
     (tester) async {

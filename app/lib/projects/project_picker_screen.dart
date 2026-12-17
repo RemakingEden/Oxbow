@@ -211,6 +211,11 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                   icon: const Icon(Icons.refresh),
                 ),
                 IconButton(
+                  tooltip: 'Remove ${project.name}',
+                  onPressed: controller.busy ? null : () => _remove(project),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+                IconButton(
                   key: ValueKey('project-settings-${project.installationId}'),
                   tooltip: 'Settings for ${project.name}',
                   onPressed: () => Navigator.of(context).push<void>(
@@ -224,11 +229,6 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                     ),
                   ),
                   icon: const Icon(Icons.settings_outlined),
-                ),
-                IconButton(
-                  tooltip: 'Remove ${project.name}',
-                  onPressed: controller.busy ? null : () => _remove(project),
-                  icon: const Icon(Icons.delete_outline),
                 ),
               ],
             ),
