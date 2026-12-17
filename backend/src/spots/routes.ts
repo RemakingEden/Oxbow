@@ -10,6 +10,7 @@ import {
   requireProjectAccess,
   requireAdministrator,
   resolveAccess,
+  resolveCaptureAccess,
 } from "../access/access.js";
 import type { PhotoStorage } from "./photo_storage.js";
 import { DisplayImages } from "./display_images.js";
@@ -459,19 +460,14 @@ export function registerSpots(
   );
   app.get<{ Params: { spotId: string } }>(
     "/api/v1/spots/:spotId/capture-availability",
-    { onRequest: requireProjectAccess(pool, config) },
     async (request, reply) => {
       try {
-        const access = await resolveAccess(request, reply, pool, config);
+        const access = await resolveCaptureAccess(request, reply, pool, config);
         if (!access) return reply;
-        return reply
-          .header("Cache-Control", "no-store")
-          .send(
-            await storage.captureAvailability(
-              request.params.spotId,
-              access.isAdministrator,
-            ),
-          );
+        return await storage.captureAvailability(
+          request.params.spotId,
+          access.isAdministrator,
+        );
       } catch (error) {
         return failure(reply, error);
       }

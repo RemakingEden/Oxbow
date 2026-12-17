@@ -494,3 +494,68 @@ test("blocked contributors page by ascending ID even when the cursor is unblocke
     await f.close();
   }
 });
+
+for (const kind of ["new spot", "repeat"]) {
+  test(`${kind} preflight checks the contributor before capture and reflects unblocking`, async () => {
+    const f = await fixture();
+    const app = await createApp(
+      f.pool,
+      readConfig({
+        DATABASE_URL: "postgres://localhost/test",
+        ADMIN_SECRET: "a".repeat(64),
+        PHOTO_DIRECTORY: f.root,
+        ALLOW_VISITOR_SPOT_CREATION: "true",
+      }),
+    );
+    const visitor = { "x-rewilding-installation": f.id };
+    const spot = randomUUID();
+    const url =
+      kind === "new spot"
+        ? "/api/v1/access"
+        : `/api/v1/spots/${spot}/capture-availability`;
+    const token = "b".repeat(64);
+    const id = createHash("sha256").update(token).digest("hex");
+    const headers = { ...visitor, "x-oxbow-contributor": token };
+    try {
+      const data = multipart(manifest());
+      const saved = await app.inject({
+        method: "PUT",
+        url: `/api/v1/spots/${spot}`,
+        payload: data.payload,
+        headers: { ...visitor, ...data.headers },
+      });
+      assert.equal(saved.statusCode, 200, saved.body);
+      await f.pool.query("INSERT INTO blocked_contributors(id) VALUES ($1)", [
+        id,
+      ]);
+      const blocked = await app.inject({ url, headers });
+      assert.equal(blocked.statusCode, 403, blocked.body);
+      assert.equal(blocked.json().code, "contributor_blocked");
+      assert.equal(blocked.headers["cache-control"], "no-store");
+      const invalid = await app.inject({
+        url,
+        headers: { ...visitor, "x-oxbow-contributor": "bad" },
+      });
+      assert.equal(invalid.statusCode, 400);
+      assert.equal(invalid.json().code, "invalid_contributor_token");
+      assert.equal(invalid.headers["cache-control"], "no-store");
+      const legacy = await app.inject({ url, headers: visitor });
+      assert.equal(legacy.statusCode, 200);
+      assert.equal(legacy.headers["cache-control"], "no-store");
+      const unblocked = await app.inject({
+        method: "DELETE",
+        url: "/api/v1/admin/blocked-contributors/" + id,
+        headers: { ...visitor, authorization: `Bearer ${"a".repeat(64)}` },
+      });
+      assert.equal(unblocked.statusCode, 204);
+      const allowed = await app.inject({ url, headers });
+      assert.equal(allowed.statusCode, 200);
+      assert.equal(allowed.headers["cache-control"], "no-store");
+      if (kind === "repeat") assert.ok(allowed.json().retryAfterSeconds > 0);
+      else assert.equal(allowed.json().canCreateSpots, true);
+    } finally {
+      await app.close();
+      await f.close();
+    }
+  });
+}

@@ -7,6 +7,7 @@ import type {
 } from "fastify";
 import type { Pool } from "pg";
 import type { Config } from "../config.js";
+import { contributor, ContributorFailure } from "../moderation/contributor.js";
 import { installationId } from "../projects/installation.js";
 import { isAdministratorSecret } from "./administrator_secret_format.js";
 
@@ -78,13 +79,35 @@ export async function resolveAccess(
   };
 }
 
+export async function resolveCaptureAccess(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  pool: Pool,
+  config: Config,
+): Promise<Access | null> {
+  reply.header("Cache-Control", "no-store");
+  const access = await resolveAccess(request, reply, pool, config);
+  if (!access) return null;
+  try {
+    await contributor(request, pool);
+    return access;
+  } catch (error) {
+    if (error instanceof ContributorFailure)
+      reply
+        .code(error.statusCode)
+        .send({ code: error.code, error: error.message });
+    else reply.code(503).send({ error: "Project temporarily unavailable" });
+    return null;
+  }
+}
+
 export function registerAccess(
   app: FastifyInstance,
   pool: Pool,
   config: Config,
 ): void {
   app.get("/api/v1/access", async (request, reply) => {
-    const access = await resolveAccess(request, reply, pool, config);
+    const access = await resolveCaptureAccess(request, reply, pool, config);
     if (access) return access;
     return reply;
   });
