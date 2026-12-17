@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -18,8 +19,10 @@ void main() {
   late TestSecrets secrets;
   late ProjectAccessApi api;
   var online = true, revoked = false;
+  late Future<bool> Function(String) authenticate;
   Completer<void>? gate;
   setUp(() {
+    authenticate = (_) async => false;
     online = true;
     revoked = false;
     gate = null;
@@ -66,6 +69,7 @@ void main() {
             api: api,
             secrets: secrets,
             onPrepareLocalSpot: () {},
+            authenticate: (reason) => authenticate(reason),
           ),
         ),
       ),
@@ -101,6 +105,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Administrator access verified'), findsOneWidget);
     expect(find.text('Check access'), findsNothing);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Unlock'), findsNothing);
+    expect(find.byTooltip('Show administrator password'), findsOneWidget);
     expect(find.text('Prepare local spot'), findsNothing);
     expect(
       find.textContaining('The original is saved on this phone first.'),
@@ -114,9 +121,127 @@ void main() {
     expect(tester.getTopLeft(hidden).dx, tester.getTopLeft(reports).dx);
     expect(
       tester.getBottomLeft(reports).dy,
-      lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+      lessThan(tester.getTopLeft(find.text('Administrator password')).dy),
     );
     expect(find.text(secret), findsNothing);
+  });
+  testWidgets(
+    'show and copy each need device authentication and reveal expires',
+    (tester) async {
+      await secrets.write(project(), secret);
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('com.oxbowapp.oxbow/administrator'),
+        (call) async {
+          expect(call.method, 'copyPassword');
+          copied = call.arguments as String;
+          return true;
+        },
+      );
+      var allowed = false;
+      var checks = 0;
+      authenticate = (_) async {
+        checks++;
+        return allowed;
+      };
+      await mount(tester);
+      final show = find.byTooltip('Show administrator password');
+      final copy = find.byTooltip('Copy administrator password');
+      await tester.tap(show);
+      await tester.pumpAndSettle();
+      expect(find.text(secret), findsNothing);
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(copied, isNull);
+      allowed = true;
+      await tester.tap(show);
+      await tester.pumpAndSettle();
+      expect(find.text(secret), findsOneWidget);
+      await tester.pump(const Duration(seconds: 30));
+      expect(find.text(secret), findsNothing);
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(copied, secret);
+      expect(find.text(secret), findsNothing);
+      expect(checks, 4);
+    },
+  );
+  testWidgets(
+    'conceals the password on demand, on leaving settings and on backgrounding',
+    (tester) async {
+      await secrets.write(project(), secret);
+      authenticate = (_) async => true;
+      await mount(tester);
+      Future<void> reveal() async {
+        await tester.tap(find.byTooltip('Show administrator password'));
+        await tester.pumpAndSettle();
+        expect(find.text(secret), findsOneWidget);
+      }
+
+      await reveal();
+      await tester.tap(find.byTooltip('Hide administrator password'));
+      await tester.pumpAndSettle();
+      expect(find.text(secret), findsNothing);
+      await reveal();
+      final nav = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        nav.push<void>(MaterialPageRoute(builder: (_) => const Scaffold())),
+      );
+      await tester.pumpAndSettle();
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(find.text(secret), findsNothing);
+      await reveal();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      expect(find.text(secret), findsNothing);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets('PIN approval waits for resume and administrator verification', (
+    tester,
+  ) async {
+    final approval = Completer<bool>();
+    authenticate = (_) => approval.future;
+    await secrets.write(project(), secret);
+    await mount(tester);
+    await tester.tap(find.byTooltip('Show administrator password'));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    approval.complete(true);
+    await tester.pump();
+    expect(find.text(secret), findsNothing);
+    gate = Completer<void>();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // A second focus change can arrive before the first check finishes.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text(secret), findsNothing);
+    gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(secret), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('a delayed approval cannot reveal a revoked password', (
+    tester,
+  ) async {
+    final approval = Completer<bool>();
+    authenticate = (_) => approval.future;
+    await secrets.write(project(), secret);
+    await mount(tester);
+    await tester.tap(find.byTooltip('Show administrator password'));
+    revoked = true;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    approval.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text(secret), findsNothing);
+    expect(find.byTooltip('Show administrator password'), findsNothing);
   });
   testWidgets('reports incorrect secrets without persisting them', (
     tester,
