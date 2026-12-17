@@ -29,6 +29,7 @@ Future<void> showCaptureBlockedDialog(BuildContext context, Project project) =>
           project.name,
           project.baseUrl,
           project.installationId,
+          showContributorId: false,
         ),
         actions: [
           FilledButton(
@@ -44,11 +45,13 @@ class CaptureBlockedMessage extends StatelessWidget {
     this.name,
     this.baseUrl,
     this.installationId, {
+    this.showContributorId = true,
     super.key,
   });
   final String name;
   final String baseUrl;
   final String installationId;
+  final bool showContributorId;
 
   Future<void> _email(BuildContext context, String? id) async {
     try {
@@ -65,7 +68,7 @@ class CaptureBlockedMessage extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Could not open email. Contact $supportEmail with your contributor ID.',
+            'Could not open email. Copy your ID from Projects → Contributor IDs and email $supportEmail.',
           ),
         ),
       );
@@ -81,8 +84,8 @@ class CaptureBlockedMessage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(blockedExplanation),
-        if (id != null) ...[
-          const SizedBox(height: 12),
+        const SizedBox(height: 12),
+        if (showContributorId && id != null) ...[
           const Text('Your contributor ID'),
           ContributorIdRow(id),
         ],

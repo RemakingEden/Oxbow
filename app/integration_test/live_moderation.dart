@@ -209,7 +209,8 @@ Future<void> verifyModeration(
     await tap(find.text('Take photo'));
     await waitFor(find.text('Photos blocked for this project'));
     expect(find.text('support@oxbowapp.io'), findsOneWidget);
-    expect(find.text(authorId), findsOneWidget);
+    expect(find.text(authorId), findsNothing);
+    expect(find.byTooltip('Copy contributor ID'), findsNothing);
     expect(find.byType(CameraPreview), findsNothing);
     expect(find.byType(CaptureScreen), findsNothing);
     await expectLater(

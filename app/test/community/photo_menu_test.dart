@@ -85,6 +85,48 @@ void main() {
     expect(draft.queryParameters['body'], contains(meadow.name));
     expect(draft.toString(), isNot(contains(token)));
   });
+  testWidgets(
+    'blocked popup keeps the contributor ID in the email draft only',
+    (tester) async {
+      final id = community.contributorId(meadow.baseUrl, meadow.installationId);
+      Uri? draft;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/url_launcher'),
+        (call) async {
+          if (call.method == 'launch') {
+            draft = Uri.parse(call.arguments['url'] as String);
+          }
+          return true;
+        },
+      );
+      await tester.pumpWidget(
+        CommunityScope(
+          community: community,
+          spots: spots,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showCaptureBlockedDialog(context, meadow),
+                  child: const Text('Take photo'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Take photo'));
+      await tester.pumpAndSettle();
+      expect(find.text(blockedExplanation), findsOneWidget);
+      expect(find.text(id), findsNothing);
+      expect(find.text('Your contributor ID'), findsNothing);
+      expect(find.byTooltip('Copy contributor ID'), findsNothing);
+      await tester.tap(find.text(supportEmail));
+      await tester.pumpAndSettle();
+      expect(draft, blockedSupportEmail(meadow.name, id));
+    },
+  );
+
   Future<void> openMenu(
     WidgetTester tester,
     String? author, {
