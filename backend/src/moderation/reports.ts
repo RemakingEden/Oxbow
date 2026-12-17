@@ -14,8 +14,10 @@ import { validId } from "../spots/manifest.js";
 import {
   blockReportedContributor,
   dismissReports,
+  listBlockedContributors,
   listReports,
   recordReport,
+  unblockContributor,
 } from "./report_storage.js";
 
 const reportReasons = new Set([
@@ -26,6 +28,11 @@ const reportReasons = new Set([
   "Other",
 ]);
 const invalidReport = { code: "invalid_report", error: "Invalid report" };
+const contributorIdPattern = /^[a-f0-9]{64}$/;
+const invalidContributorId = {
+  code: "invalid_contributor_id",
+  error: "Invalid contributor identifier",
+};
 type Target = { Params: { id: string } };
 
 function parseReason(body: unknown): string | null {
@@ -75,6 +82,29 @@ export function registerReports(
         return reply
           .code(404)
           .send({ code: "photo_not_found", error: "Photograph not found" });
+      return reply.code(204).send();
+    },
+  );
+  app.get<{ Querystring: { after?: unknown } }>(
+    "/api/v1/admin/blocked-contributors",
+    admin,
+    async (request, reply) => {
+      const { after } = request.query;
+      if (
+        after !== undefined &&
+        (typeof after !== "string" || !contributorIdPattern.test(after))
+      )
+        return reply.code(400).send(invalidContributorId);
+      return listBlockedContributors(pool, after);
+    },
+  );
+  app.delete<Target>(
+    "/api/v1/admin/blocked-contributors/:id",
+    admin,
+    async (request, reply) => {
+      if (!contributorIdPattern.test(request.params.id))
+        return reply.code(400).send(invalidContributorId);
+      await unblockContributor(pool, request.params.id);
       return reply.code(204).send();
     },
   );

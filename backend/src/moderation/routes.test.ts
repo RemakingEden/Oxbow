@@ -281,6 +281,26 @@ test("project reports, administrator actions and contributor blocks", async () =
     );
     assert.deepEqual(await queue(), []);
 
+    const blocks = "/api/v1/admin/blocked-contributors";
+    const contributorId = createHash("sha256").update(token).digest("hex");
+    const list = async () =>
+      (await app.inject({ url: blocks, headers: admin })).json();
+    assert.deepEqual(await list(), {
+      contributors: [contributorId],
+      nextCursor: null,
+    });
+    const unblock = () =>
+      app.inject({
+        method: "DELETE",
+        url: blocks + "/" + contributorId,
+        headers: admin,
+      });
+    assert.equal((await unblock()).statusCode, 204);
+    assert.equal((await unblock()).statusCode, 204);
+    assert.deepEqual(await list(), { contributors: [], nextCursor: null });
+    const accepted = await upload(manifest(), randomUUID());
+    assert.equal(accepted.statusCode, 200, accepted.body);
+
     const reportPrivacy = () =>
       app.inject({
         method: "POST",
@@ -359,5 +379,118 @@ test("reports reject malformed bodies and unknown fields before looking up the p
   } finally {
     await app.close();
     await project.close();
+  }
+});
+
+test("only verified administrators can list or remove contributor blocks", async () => {
+  const f = await fixture();
+  const app = await createApp(
+    f.pool,
+    readConfig({
+      DATABASE_URL: "postgres://localhost/test",
+      ADMIN_SECRET: "a".repeat(64),
+      PHOTO_DIRECTORY: f.root,
+    }),
+  );
+  const url = "/api/v1/admin/blocked-contributors";
+  const visitor = { "x-rewilding-installation": f.id };
+  const admin = { ...visitor, authorization: `Bearer ${"a".repeat(64)}` };
+  const id = "e".repeat(64);
+  try {
+    for (const request of [
+      { method: "GET", url },
+      { method: "DELETE", url: url + "/" + id },
+    ]) {
+      for (const [headers, status] of [
+        [visitor, 403],
+        [{ ...visitor, authorization: `Bearer ${"b".repeat(64)}` }, 401],
+        [{ ...admin, "x-rewilding-installation": randomUUID() }, 409],
+        [{ authorization: admin.authorization }, 400],
+      ] as const) {
+        const response = await app.inject({ ...request, headers });
+        assert.equal(response.statusCode, status, response.body);
+      }
+    }
+    for (const invalid of [id.toUpperCase(), id.slice(1), "g".repeat(64)]) {
+      assert.equal(
+        (await app.inject({ url: url + "?after=" + invalid, headers: admin }))
+          .statusCode,
+        400,
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: "DELETE",
+            url: url + "/" + invalid,
+            headers: admin,
+          })
+        ).statusCode,
+        400,
+      );
+    }
+    assert.equal(
+      (
+        await app.inject({
+          url: url + "?after=" + id + "&after=" + id,
+          headers: admin,
+        })
+      ).statusCode,
+      400,
+    );
+  } finally {
+    await app.close();
+    await f.close();
+  }
+});
+
+test("blocked contributors page by ascending ID even when the cursor is unblocked", async () => {
+  const f = await fixture();
+  const app = await createApp(
+    f.pool,
+    readConfig({
+      DATABASE_URL: "postgres://localhost/test",
+      ADMIN_SECRET: "a".repeat(64),
+      PHOTO_DIRECTORY: f.root,
+    }),
+  );
+  const url = "/api/v1/admin/blocked-contributors";
+  const headers = {
+    "x-rewilding-installation": f.id,
+    authorization: `Bearer ${"a".repeat(64)}`,
+  };
+  const ids = Array.from({ length: 51 }, (_, i) =>
+    i.toString(16).padStart(64, "0"),
+  );
+  try {
+    await f.pool.query(
+      "INSERT INTO blocked_contributors(id) SELECT unnest($1::text[])",
+      [[...ids].reverse()],
+    );
+    assert.deepEqual((await app.inject({ url, headers })).json(), {
+      contributors: ids.slice(0, 50),
+      nextCursor: ids[49],
+    });
+    const next = async () =>
+      (await app.inject({ url: url + "?after=" + ids[49], headers })).json();
+    const lastPage = { contributors: ids.slice(50), nextCursor: null };
+    assert.deepEqual(await next(), lastPage);
+    assert.equal(
+      (
+        await app.inject({
+          method: "DELETE",
+          url: url + "/" + ids[49],
+          headers,
+        })
+      ).statusCode,
+      204,
+    );
+    assert.deepEqual(await next(), lastPage);
+    assert.deepEqual((await app.inject({ url, headers })).json(), {
+      contributors: ids.filter((_, i) => i !== 49),
+      nextCursor: null,
+    });
+  } finally {
+    await app.close();
+    await f.close();
   }
 });

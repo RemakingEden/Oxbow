@@ -80,3 +80,33 @@ export async function blockReportedContributor(
   );
   return result.rowCount === 1;
 }
+
+const blockedContributorLimit = 50;
+
+export async function listBlockedContributors(
+  pool: Pool,
+  after?: string,
+): Promise<{ contributors: string[]; nextCursor: string | null }> {
+  const result = await pool.query<{ id: string }>(
+    `SELECT id FROM blocked_contributors
+     WHERE id > $1 ORDER BY id ASC LIMIT $2`,
+    [after ?? "", blockedContributorLimit + 1],
+  );
+  const contributors = result.rows
+    .slice(0, blockedContributorLimit)
+    .map((row) => row.id);
+  return {
+    contributors,
+    nextCursor:
+      result.rows.length > blockedContributorLimit
+        ? (contributors.at(-1) ?? null)
+        : null,
+  };
+}
+
+export async function unblockContributor(
+  pool: Pool,
+  id: string,
+): Promise<void> {
+  await pool.query("DELETE FROM blocked_contributors WHERE id = $1", [id]);
+}

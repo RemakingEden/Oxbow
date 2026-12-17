@@ -319,6 +319,75 @@ paths:
           description: Installation changed
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/blocked-contributors:
+    get:
+      operationId: listBlockedContributors
+      summary: List blocked contributor identifiers in ascending order
+      security:
+        - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: query
+          name: after
+          description: Return identifiers strictly greater than this cursor
+          schema:
+            $ref: "#/components/schemas/ContributorId"
+      responses:
+        "200":
+          description: Blocked contributors
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contributors, nextCursor]
+                properties:
+                  contributors:
+                    type: array
+                    uniqueItems: true
+                    maxItems: 50
+                    items:
+                      $ref: "#/components/schemas/ContributorId"
+                  nextCursor:
+                    description: Last returned identifier when more results exist, otherwise null
+                    oneOf:
+                      - $ref: "#/components/schemas/ContributorId"
+                      - type: "null"
+        "400":
+          description: Missing installation header or invalid cursor (code invalid_contributor_id)
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "409":
+          description: Installation changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /api/v1/admin/blocked-contributors/{id}:
+    delete:
+      operationId: unblockContributor
+      summary: Allow future uploads from this contributor
+      security:
+        - administratorSecret: []
+      parameters:
+        - $ref: "#/components/parameters/Installation"
+        - in: path
+          name: id
+          required: true
+          schema:
+            $ref: "#/components/schemas/ContributorId"
+      responses:
+        "204":
+          description: Contributor unblocked, including when already unblocked
+        "400":
+          description: Missing installation header or invalid contributor identifier (code invalid_contributor_id)
+        "401":
+          description: Invalid administrator credential
+        "403":
+          description: Administrator access required
+        "409":
+          description: Installation changed
+        "503":
+          $ref: "#/components/responses/Unavailable"
   /api/v1/admin/reports:
     get:
       operationId: listPhotographReports
