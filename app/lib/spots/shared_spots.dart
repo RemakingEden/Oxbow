@@ -650,6 +650,11 @@ class SharedSpots extends ChangeNotifier {
     _api.close();
     await _opening;
     await Future.wait(_flights.values.toList());
+    try {
+      await Future.wait(_referenceFlights.values.toList());
+    } on SpotReadFailure {
+      // Readers handle failures. Shutdown still needs to release the cache.
+    }
     await _history.close();
     await _cache?.close();
     super.dispose();
