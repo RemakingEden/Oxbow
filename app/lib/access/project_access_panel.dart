@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../projects/project.dart';
+import '../community/hidden_photos.dart';
 import '../community/reports.dart';
 import 'administrator_secrets.dart';
 import 'project_access_api.dart';
@@ -85,7 +86,7 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
           : access.isAdministrator
           ? 'Administrator access verified'
           : 'Visitor access';
-      return Semantics(
+      final credentials = Semantics(
         container: true,
         explicitChildNodes: true,
         child: Card(
@@ -138,17 +139,6 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                       onPressed: _controller.busy ? null : _controller.refresh,
                       child: const Text('Check access'),
                     ),
-                    if (access?.isAdministrator == true)
-                      TextButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) =>
-                                ReportQueue(widget.project, widget.secrets),
-                          ),
-                        ),
-                        child: const Text('Reported photos'),
-                      ),
                     if (_controller.hasSavedSecret)
                       TextButton(
                         onPressed: _controller.busy ? null : _controller.forget,
@@ -189,6 +179,53 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
             ),
           ),
         ),
+      );
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.visibility_off_outlined),
+                  iconColor: Theme.of(context).colorScheme.primary,
+                  title: const Text('Hidden photos'),
+                  subtitle: const Text(
+                    'Photos and contributors hidden on this device',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => HiddenPhotos(widget.project),
+                    ),
+                  ),
+                ),
+                if (access?.isAdministrator == true) ...[
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: const Icon(Icons.flag_outlined),
+                    iconColor: Theme.of(context).colorScheme.primary,
+                    title: const Text('Reported photos'),
+                    subtitle: const Text('Review reports for this project'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            ReportQueue(widget.project, widget.secrets),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          credentials,
+        ],
       );
     },
   );

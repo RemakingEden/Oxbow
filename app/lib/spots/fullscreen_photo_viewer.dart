@@ -19,9 +19,11 @@ class FullscreenPhotoViewer extends StatefulWidget {
     this.onPrevious,
     this.onNext,
     this.onRetry,
+    this.photoMenu,
   });
 
   final Widget photograph;
+  final Widget? photoMenu;
   final String title;
   final String dateLabel;
   final double value;
@@ -128,6 +130,11 @@ class _FullscreenPhotoViewerState extends State<FullscreenPhotoViewer> {
                         style: const TextStyle(color: Colors.white),
                       ),
                     ),
+                    if (widget.photoMenu case final menu?)
+                      IconTheme.merge(
+                        data: const IconThemeData(color: Colors.white),
+                        child: menu,
+                      ),
                     IconButton(
                       tooltip: 'Reset zoom',
                       color: Colors.white,

@@ -25,6 +25,26 @@ void main() {
     await store.database.close();
     await directory.delete(recursive: true);
   });
+  test(
+    'local hiding and restoring are scoped and independent of blocking',
+    () async {
+      final a = Project.fromJson(discovery(), 'https://a.example');
+      final b = Project.fromJson(discovery(), 'https://b.example');
+      final community = await Community.open(store.database);
+      await community.hide(a, 'one', null);
+      await community.hide(a, 'two', 'author');
+      await community.hide(b, 'one', null);
+      expect(community.hiddenPhotoIds(a), ['one']);
+      expect(community.blockedContributorIds(b), isEmpty);
+      await community.unhide(a, 'one');
+      expect(community.hidden(a, 'one', 'author'), isTrue);
+      await community.unblock(a, 'author');
+      final reopened = await Community.open(store.database);
+      expect(reopened.hiddenPhotoIds(a), isEmpty);
+      expect(reopened.blockedContributorIds(a), isEmpty);
+      expect(reopened.hiddenPhotoIds(b), ['one']);
+    },
+  );
   test('guidelines acceptance applies across projects and restarts', () async {
     final community = await Community.open(store.database);
     expect(community.guidelinesAccepted, isFalse);
@@ -44,7 +64,11 @@ void main() {
     final next = await Community.open(store.database);
     expect(next.token(a), first.token(a));
     expect(next.hidden(a, 'another', 'author'), isTrue);
-    expect(next.hidden(a, 'photo', null), isTrue);
+    expect(next.hidden(a, 'photo', 'author'), isTrue);
+    expect(next.hiddenPhotoIds(a), isEmpty);
+    expect(next.blockedContributorIds(a), ['author']);
+    await next.unblock(a, 'author');
+    expect(next.hidden(a, 'photo', 'author'), isFalse);
     expect(next.hidden(b, 'photo', 'author'), isFalse);
     expect(next.hidden(a, 'another', null), isFalse);
   });

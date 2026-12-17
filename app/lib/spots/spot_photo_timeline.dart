@@ -174,17 +174,37 @@ class _ScopedPhotoTimeline extends StatefulWidget {
 
 class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
   bool _hidden(String id, String? author) =>
-      CommunityScope.maybeOf(context)?.community
-          .hidden(widget.selected.project, id, author) ??
+      context.getInheritedWidgetOfExactType<CommunityScope>()?.community.hidden(
+        widget.selected.project,
+        id,
+        author,
+      ) ??
       false;
   bool get _referenceHidden => _hidden(
     widget.selected.spot.observationId,
     widget.selected.spot.contributorId,
   );
+  bool _rowHidden(PublishedObservation row) =>
+      _hidden(row.observationId, row.contributorId);
+
+  List<PublishedObservation> _visibleRows(List<PublishedObservation> rows) =>
+      visibleTimelineRows(
+        rows.where((row) => !_rowHidden(row)).toList(),
+        referenceId: widget.selected.spot.observationId,
+        method: _selectedMethod,
+        status: _status,
+        onlyReady: _showOnlyReady && !widget.fullscreen,
+      );
+
+  void _visibilityChanged() {
+    _acceptRows(_allRows);
+    if (widget.fullscreen && _rows.isEmpty) Navigator.pop(context);
+  }
+
   Widget get _hiddenPhoto => const ColoredBox(
     color: Colors.black87,
     child: Center(
-      child: Text('Photo hidden', style: TextStyle(color: Colors.white)),
+      child: Text('No visible photos', style: TextStyle(color: Colors.white)),
     ),
   );
   void _refreshView(VoidCallback change) => setState(change);
@@ -277,17 +297,24 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
   String get _wantedPair =>
       '${_frameKey(_rows[_earlier])}|${_frameKey(_rows[_later])}|$_effectiveMethod';
 
+  bool get _laterDominates => _shownFraction > 0.5;
+  int get _photoNumber => (_laterDominates ? _later : _earlier) + 1;
+
+  bool get _shownPairHidden => [
+    _shownEarlierRow,
+    _shownLaterRow,
+  ].any((row) => row != null && _hidden(row.observationId, row.contributorId));
+
   PublishedObservation? get _actionPhoto {
-    final photo = _shownEarlierRow;
+    final photo = _laterDominates ? _shownLaterRow : _shownEarlierRow;
     if (photo == null ||
         _rows.isEmpty ||
         _refreshing ||
         _navigationBlocked ||
         _imageError != null ||
         _shownPair != _wantedPair ||
-        _earlier != _later ||
         _localCapture(photo) != null ||
-        _hidden(photo.observationId, photo.contributorId)) {
+        _shownPairHidden) {
       return null;
     }
     return photo;
@@ -316,13 +343,7 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
       return;
     }
     _allRows = _withLocalCaptures(const []);
-    _rows = visibleTimelineRows(
-      _allRows,
-      referenceId: widget.selected.spot.observationId,
-      method: _selectedMethod,
-      status: _status,
-      onlyReady: _showOnlyReady,
-    );
+    _rows = _visibleRows(_allRows);
     final firstFailed = _firstFailedIndex(_rows);
     if (firstFailed >= 0) _value = firstFailed.toDouble();
     unawaited(_loadReference());
@@ -455,15 +476,10 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
       _pendingRows = rows;
       return;
     }
-    final visible = visibleTimelineRows(
-      rows,
-      referenceId: widget.selected.spot.observationId,
-      method: _selectedMethod,
-      status: _status,
-      onlyReady: _showOnlyReady,
-    );
+    final visible = _visibleRows(rows);
     final lower = _rows.isEmpty ? null : _rows[_earlier].observationId;
     final upper = _rows.isEmpty ? null : _rows[_later].observationId;
+    final lowerHidden = _rows.isNotEmpty && _rowHidden(_rows[_earlier]);
     final fraction = _value - _value.floor();
     final lowerIndex = visible.indexWhere((row) => row.observationId == lower);
     final upperIndex = visible.indexWhere((row) => row.observationId == upper);
@@ -485,9 +501,15 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
         _shownLaterRow = null;
         _releaseFrames();
       }
-      _value = lowerIndex < 0
-          ? math.max(0, _firstFailedIndex(visible)).toDouble()
-          : lowerIndex.toDouble();
+      if (lowerIndex >= 0) {
+        _value = lowerIndex.toDouble();
+      } else if (upperIndex >= 0) {
+        _value = upperIndex.toDouble();
+      } else if (visible.isNotEmpty && lowerHidden) {
+        _value = math.min(_earlier, visible.length - 1).toDouble();
+      } else {
+        _value = math.max(0, _firstFailedIndex(visible)).toDouble();
+      }
       if (lowerIndex >= 0 && upperIndex == lowerIndex + 1) _value += fraction;
       _imageError = null;
     });
@@ -722,7 +744,9 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
         ),
       ),
     );
-    if (mounted && selectedValue != null && _rows.isNotEmpty) {
+    if (!mounted) return;
+    if (_rows.any(_rowHidden)) _acceptRows(_allRows);
+    if (selectedValue != null && _rows.isNotEmpty) {
       _select(selectedValue);
     }
   }
@@ -730,6 +754,12 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
   @override
   Widget build(BuildContext context) {
     if (widget.fullscreen) return _fullscreenContent();
+    if (_rows.isEmpty &&
+        _referenceHidden &&
+        !_refreshing &&
+        _allRows.every(_rowHidden)) {
+      return const Center(child: Text('No visible photos'));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -801,7 +831,7 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
                 () => setState(() {}),
               ),
             ),
-          if (_reference == null)
+          if (_reference == null && !_referenceHidden)
             _viewport(
               ColoredBox(
                 key: const ValueKey('uncached-photo-placeholder'),

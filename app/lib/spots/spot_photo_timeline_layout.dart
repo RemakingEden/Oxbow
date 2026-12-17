@@ -44,7 +44,9 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
                 label: 'Open photograph fullscreen',
                 child: GestureDetector(
                   key: const ValueKey('timeline-open-fullscreen'),
-                  onTap: _rows.isNotEmpty || _reference != null
+                  onTap:
+                      _rows.isNotEmpty ||
+                          (_reference != null && !_referenceHidden)
                       ? _openFullscreen
                       : null,
                   child: ColoredBox(color: Colors.black, child: child),
@@ -121,8 +123,7 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
 
     final earlierRow = _shownEarlierRow!;
     final laterRow = _shownLaterRow!;
-    if (_hidden(earlierRow.observationId, earlierRow.contributorId) ||
-        _hidden(laterRow.observationId, laterRow.contributorId)) {
+    if (_shownPairHidden) {
       return _hiddenPhoto;
     }
     final earlierFrame = _frames[earlierRow.observationId]!;
@@ -273,14 +274,24 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
     ];
   }
 
+  PhotoMenu? _photoMenu(PublishedObservation? photo) {
+    if (photo == null || CommunityScope.maybeOf(context) == null) return null;
+    return PhotoMenu(
+      widget.selected.project,
+      photo.observationId,
+      photo.contributorId,
+      _visibilityChanged,
+    );
+  }
+
   Widget _timelineTools() => Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
       Expanded(
         child: Text(
           _rows.isEmpty
-              ? '1 photo'
-              : '${_earlier + 1} of ${_rows.length} photos',
+              ? (_referenceHidden ? '0 photos' : '1 photo')
+              : '$_photoNumber of ${_rows.length} photos',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.bodySmall
@@ -288,15 +299,10 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
         ),
       ),
       if (_actionPhoto case final photo?) ...[
-        if (CommunityScope.maybeOf(context) != null)
-          PhotoMenu(
-            widget.selected.project,
-            photo.observationId,
-            photo.contributorId,
-            () => _refreshView(() {}),
-          ),
+        ?_photoMenu(photo),
         if (widget.onDeletePhoto case final delete?
-            when photo.observationId != widget.selected.spot.observationId)
+            when _earlier == _later &&
+                photo.observationId != widget.selected.spot.observationId)
           IconButton(
             key: const ValueKey('delete-spot-photo'),
             tooltip: 'Delete this photo',
@@ -458,6 +464,7 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
         ? '${photoTime(_rows[earlier].capturedAt)} · Photo ${earlier + 1} of ${_rows.length}'
         : '${photoTime(_rows[earlier].capturedAt)} to ${photoTime(_rows[later].capturedAt)} · Photos ${earlier + 1}–${later + 1} of ${_rows.length}';
     return FullscreenPhotoViewer(
+      photoMenu: _photoMenu(_actionPhoto),
       photograph: hasRows
           ? _photograph()
           : _referenceHidden

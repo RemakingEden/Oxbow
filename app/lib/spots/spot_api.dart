@@ -186,6 +186,7 @@ class SpotApi {
     Project project,
     String suffix, {
     bool feed = false,
+    bool useSavedSecret = true,
     String? administratorSecret,
   }) async {
     attempt.check();
@@ -196,7 +197,8 @@ class SpotApi {
     )..followRedirects = false;
     request.headers['X-Rewilding-Installation'] = project.installationId;
     final secret =
-        administratorSecret ?? _administratorSecrets[spotScope(project)];
+        administratorSecret ??
+        (useSavedSecret ? _administratorSecrets[spotScope(project)] : null);
     if (secret != null && !suffix.startsWith('/api/v1/spots?')) {
       request.headers['Authorization'] = administratorAuthorization(secret);
     }

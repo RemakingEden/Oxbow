@@ -100,6 +100,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Administrator access verified'), findsOneWidget);
     expect(await secrets.read(project()), secret);
+    final hidden = find.widgetWithText(ListTile, 'Hidden photos');
+    final reports = find.widgetWithText(ListTile, 'Reported photos');
+    expect(hidden, findsOneWidget);
+    expect(reports, findsOneWidget);
+    expect(tester.getTopLeft(hidden).dx, tester.getTopLeft(reports).dx);
+    expect(
+      tester.getBottomLeft(reports).dy,
+      lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+    );
     expect(find.text(secret), findsNothing);
   });
   testWidgets('reports incorrect secrets without persisting them', (

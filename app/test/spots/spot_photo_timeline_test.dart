@@ -283,9 +283,10 @@ void main() {
       .properties
       .label!;
 
-  testWidgets('photo menu and delete target only a displayed single photo', (
-    tester,
-  ) async {
+  Future<void> mountCommunity(
+    WidgetTester tester, {
+    List<String>? deleted,
+  }) async {
     final store = await tester.runAsync(
       () => ProjectStore.open(databaseFactoryFfi, inMemoryDatabasePath),
     );
@@ -293,8 +294,7 @@ void main() {
     final community = await tester.runAsync(
       () => Community.open(store!.database),
     );
-    final menu = find.byType(PhotoMenu);
-    final deleted = <String>[];
+
     await tester.pumpWidget(
       CommunityScope(
         community: community!,
@@ -305,7 +305,7 @@ void main() {
               child: SpotPhotoTimeline(
                 library: shared,
                 selected: selected,
-                onDeletePhoto: (row) => deleted.add(row.observationId),
+                onDeletePhoto: (row) => deleted?.add(row.observationId),
               ),
             ),
           ),
@@ -313,6 +313,45 @@ void main() {
       ),
     );
     await waitForNavigationReady(tester);
+  }
+
+  testWidgets(
+    'blocking filters matching photos and hiding the last one clears the slider',
+    (tester) async {
+      for (final index in [1, 2]) {
+        api.rows[index] = PublishedObservation.fromJson({
+          ...api.rows[index].toJson(),
+          'contributorId': 'a' * 64,
+        });
+      }
+      await mountCommunity(tester);
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(0.75);
+      await waitFor(tester, find.byKey(const ValueKey('timeline-blend')));
+      await tester.tap(find.byTooltip('Photo options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Block contributor'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Block'));
+      await waitFor(tester, find.text('Contributor blocked.'));
+      await waitFor(tester, find.byType(PhotoMenu));
+      expect(tester.widget<PhotoMenu>(find.byType(PhotoMenu)).id, referenceId);
+      expect(find.text('1 of 1 photos'), findsOneWidget);
+      await tester.tap(find.byTooltip('Photo options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide photo'));
+      await waitFor(tester, find.text('No visible photos'));
+      expect(find.byType(Slider), findsNothing);
+      expect(find.byType(PhotoMenu), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('menu follows the dominant photo but delete excludes blends', (
+    tester,
+  ) async {
+    final menu = find.byType(PhotoMenu);
+    final deleted = <String>[];
+    await mountCommunity(tester, deleted: deleted);
     final delete = find.byTooltip('Delete this photo');
     expect(delete, findsNothing);
     await waitFor(tester, menu);
@@ -339,7 +378,27 @@ void main() {
     expect(delete, findsNothing);
     await waitFor(tester, find.byKey(const ValueKey('timeline-blend')));
     expect(delete, findsNothing);
-    expect(menu, findsNothing);
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    expect(find.text('2 of 3 photos'), findsOneWidget);
+    select(1.51);
+    await tester.pump();
+    expect(tester.widget<PhotoMenu>(menu).id, thirdId);
+    expect(delete, findsNothing);
+    expect(find.text('3 of 3 photos'), findsOneWidget);
+    select(1.49);
+    await tester.pump();
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    await tester.tap(find.byKey(const ValueKey('timeline-open-fullscreen')));
+    await tester.pumpAndSettle();
+    await waitFor(tester, menu);
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    tester
+        .widget<Slider>(find.byKey(const ValueKey('fullscreen-photo-slider')))
+        .onChanged!(1.75);
+    await tester.pump();
+    expect(tester.widget<PhotoMenu>(menu).id, thirdId);
+    await tester.tap(find.byTooltip('Close fullscreen'));
+    await tester.pumpAndSettle();
     select(2);
     await waitFor(tester, delete);
     tester
@@ -347,6 +406,24 @@ void main() {
         .onPressed!();
     expect(deleted, [repeatId, thirdId]);
     expect(tester.widget<PhotoMenu>(menu).id, thirdId);
+    await tester.tap(find.byKey(const ValueKey('timeline-open-fullscreen')));
+    await tester.pumpAndSettle();
+    await waitFor(tester, menu);
+    await tester.tap(find.byTooltip('Photo options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide photo'));
+    await waitFor(tester, find.text('Photo hidden.'));
+    await waitFor(tester, menu);
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await waitFor(tester, menu);
+    expect(tester.widget<PhotoMenu>(menu).id, repeatId);
+    expect(find.text('2 of 2 photos'), findsOneWidget);
+    expect(tester.widget<Slider>(find.byType(Slider)).max, 1);
+    select(0);
+    await tester.pump();
+    await waitFor(tester, menu);
     await removeCachedRepeat(tester);
     api.failedImageIds.add(repeatId);
     select(1);

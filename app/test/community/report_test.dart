@@ -226,6 +226,22 @@ void main() {
     expect(await cache.list(meadow), isEmpty);
     expect(spots.removedSpots.single.spot.spotId, spotId);
   });
+  test('hidden preview uses public photo requests and validates IDs', () async {
+    respond = (_) => http.Response.bytes(
+      referenceBytes,
+      200,
+      headers: {'content-type': 'image/jpeg'},
+    );
+    expect(await spots.hiddenPhotoPreview(meadow, repeatId), referenceBytes);
+    expect(calls.last.url.path, '/api/v1/observations/$repeatId/image');
+    expect(calls.last.headers.containsKey('Authorization'), isFalse);
+    calls.clear();
+    await expectLater(
+      spots.hiddenPhotoPreview(meadow, '../admin'),
+      throwsA(isA<SpotReadFailure>()),
+    );
+    expect(calls, isEmpty);
+  });
   test('preview rejects redirects and non-image responses', () async {
     final queue = spots.reportQueue(meadow, secrets);
     final row = (await queue.load()).single;

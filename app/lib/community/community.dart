@@ -60,11 +60,37 @@ class Community {
     String observationId,
     String? contributorId,
   ) async {
-    await _remember('hide:${_scope(project)}:$observationId');
-    if (contributorId != null) {
-      await _remember('block:${_scope(project)}:$contributorId');
-    }
+    await _remember(
+      contributorId == null
+          ? 'hide:${_scope(project)}:$observationId'
+          : 'block:${_scope(project)}:$contributorId',
+    );
   }
+
+  List<String> _ids(String prefix) => [
+    for (final key in _settings)
+      if (key.startsWith(prefix)) key.substring(prefix.length),
+  ];
+
+  List<String> hiddenPhotoIds(Project project) =>
+      _ids('hide:${_scope(project)}:');
+  List<String> blockedContributorIds(Project project) =>
+      _ids('block:${_scope(project)}:');
+
+  Future<void> _forget(String key) async {
+    await _database.delete(
+      'app_preferences',
+      where: 'key = ?',
+      whereArgs: [key],
+    );
+    _settings.remove(key);
+  }
+
+  Future<void> unhide(Project project, String observationId) =>
+      _forget('hide:${_scope(project)}:$observationId');
+
+  Future<void> unblock(Project project, String contributorId) =>
+      _forget('block:${_scope(project)}:$contributorId');
 
   bool get guidelinesAccepted => _settings.contains(_guidelinesVersion);
   Future<void> acceptGuidelines() async {

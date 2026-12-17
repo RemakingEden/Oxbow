@@ -21,19 +21,31 @@ extension ReportApi on SpotApi {
     Project project,
     PhotoReport report,
     String secret,
-  ) => _read(project, (attempt) async {
-    final response = await _get(
-      attempt,
-      project,
-      '/api/v1/observations/${report.observationId}/image',
-      administratorSecret: secret,
-    );
-    if (response.headers['content-type']?.split(';').first.trim() !=
-        'image/jpeg') {
+  ) => photoPreview(project, report.observationId, administratorSecret: secret);
+
+  Future<Uint8List> photoPreview(
+    Project project,
+    String observationId, {
+    String? administratorSecret,
+  }) async {
+    if (!isCaptureId(observationId)) {
       throw const SpotReadFailure(SpotFailureKind.malformed);
     }
-    return _bytes(attempt, response, maxImageBytes);
-  });
+    return _read(project, (attempt) async {
+      final response = await _get(
+        attempt,
+        project,
+        '/api/v1/observations/$observationId/image',
+        administratorSecret: administratorSecret,
+        useSavedSecret: false,
+      );
+      if (response.headers['content-type']?.split(';').first.trim() !=
+          'image/jpeg') {
+        throw const SpotReadFailure(SpotFailureKind.malformed);
+      }
+      return _bytes(attempt, response, maxImageBytes);
+    });
+  }
 
   Future<void> reportPhoto(
     Project project,

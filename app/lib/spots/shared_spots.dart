@@ -163,6 +163,9 @@ class SharedSpots extends ChangeNotifier {
     return ScopedSpot(project, spot);
   }
 
+  Future<Uint8List> hiddenPhotoPreview(Project project, String observationId) =>
+      _api.photoPreview(project, observationId);
+
   Future<void> reportPhoto(
     Project project,
     String observationId,
