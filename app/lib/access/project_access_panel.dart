@@ -65,10 +65,7 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
       return;
     }
     final generation = _generation;
-    setState(() {
-      _conceal();
-      _authenticating = true;
-    });
+    setState(() => _authenticating = true);
     bool current() =>
         mounted &&
         generation == _generation &&
@@ -79,18 +76,22 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
         _controller.access?.isAdministrator == true &&
         _controller.hasSavedSecret;
     try {
-      final approved = await widget.authenticate(
-        copy
-            ? 'Verify your identity to copy the administrator password.'
-            : 'Verify your identity to show the administrator password.',
-      );
-      if (!approved || !current()) return;
-      // A system PIN prompt can briefly put the app in the background.
-      // Wait for the existing access recheck before reading the saved password.
-      await _resume?.future.timeout(const Duration(seconds: 5));
-      await _verification;
-      if (!verified()) return;
-      final password = await widget.secrets.read(widget.project);
+      // Copy the currently displayed value without restarting the reveal timer.
+      var password = _visiblePassword;
+      if (password == null) {
+        final approved = await widget.authenticate(
+          copy
+              ? 'Verify your identity to copy the administrator password.'
+              : 'Verify your identity to show the administrator password.',
+        );
+        if (!approved || !current()) return;
+        // A system PIN prompt can briefly put the app in the background.
+        // Wait for the existing access recheck before reading the saved password.
+        await _resume?.future.timeout(const Duration(seconds: 5));
+        await _verification;
+        if (!verified()) return;
+        password = await widget.secrets.read(widget.project);
+      }
       if (!verified()) return;
       if (password == null) throw StateError('Password unavailable');
       if (copy) {

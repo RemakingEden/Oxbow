@@ -23,11 +23,12 @@ particular project server, contact that project's operator.
 - **Project connections and access.** Oxbow keeps project addresses and
   settings on your device. If you enter an administrator password, the app
   stores it in the device's protected credential storage and sends it to that
-  project's backend when checking or using administrator access. Viewing or
-  copying a saved password requires device authentication. Copying places
-  the password on your device clipboard. Anyone you share it with can
-  administer the project. Oxbow does not create an individual user account
-  for you.
+  project's backend when checking or using administrator access. You must
+  authenticate on your device to show or copy a hidden password. While the
+  password is visible, you can copy it without another prompt. Copying puts
+  the password on the device clipboard, where other apps may read it. Anyone
+  you share it with can administer the project. Oxbow does not create an
+  individual user account for you.
 
 The app connects directly to the project backend you choose. That backend
 receives uploaded photos and capture details, as well as network information

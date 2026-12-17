@@ -126,7 +126,7 @@ void main() {
     expect(find.text(secret), findsNothing);
   });
   testWidgets(
-    'show and copy each need device authentication and reveal expires',
+    'copy reuses only the active reveal without extending its lifetime',
     (tester) async {
       await secrets.write(project(), secret);
       String? copied;
@@ -157,7 +157,14 @@ void main() {
       await tester.tap(show);
       await tester.pumpAndSettle();
       expect(find.text(secret), findsOneWidget);
-      await tester.pump(const Duration(seconds: 30));
+      await tester.pump(const Duration(seconds: 20));
+      await tester.tap(copy);
+      await tester.pumpAndSettle();
+      expect(checks, 3);
+      expect(copied, secret);
+      expect(find.text(secret), findsOneWidget);
+      copied = null;
+      await tester.pump(const Duration(seconds: 10));
       expect(find.text(secret), findsNothing);
       await tester.tap(copy);
       await tester.pumpAndSettle();
@@ -170,7 +177,21 @@ void main() {
     'conceals the password on demand, on leaving settings and on backgrounding',
     (tester) async {
       await secrets.write(project(), secret);
-      authenticate = (_) async => true;
+      var copyChecks = 0;
+      authenticate = (reason) async {
+        if (reason.contains('copy')) {
+          copyChecks++;
+          return false;
+        }
+        return true;
+      };
+      Future<void> expectCopyPrompt() async {
+        final previous = copyChecks;
+        await tester.tap(find.byTooltip('Copy administrator password'));
+        await tester.pumpAndSettle();
+        expect(copyChecks, previous + 1);
+      }
+
       await mount(tester);
       Future<void> reveal() async {
         await tester.tap(find.byTooltip('Show administrator password'));
@@ -182,6 +203,7 @@ void main() {
       await tester.tap(find.byTooltip('Hide administrator password'));
       await tester.pumpAndSettle();
       expect(find.text(secret), findsNothing);
+      await expectCopyPrompt();
       await reveal();
       final nav = tester.state<NavigatorState>(find.byType(Navigator));
       unawaited(
@@ -191,12 +213,14 @@ void main() {
       nav.pop();
       await tester.pumpAndSettle();
       expect(find.text(secret), findsNothing);
+      await expectCopyPrompt();
       await reveal();
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
       expect(find.text(secret), findsNothing);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
+      await expectCopyPrompt();
     },
   );
   testWidgets('PIN approval waits for resume and administrator verification', (
