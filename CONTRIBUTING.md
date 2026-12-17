@@ -6,31 +6,54 @@ describe the approach in an issue before writing it so others can weigh in.
 
 ## Branches and pull requests
 
-Oxbow uses three stages:
+Use a pull request for every change, including documentation and infrastructure.
+Do not push directly to `development` or `main`, or merge your own pull request.
 
-1. Create a `feature/<short-description>`, `fix/<short-description>`, or
-   `docs/<short-description>` branch
-   from the current `development` branch. Keep each pull request focused.
-2. Open a pull request **into `development`**. Explain the user-visible change,
-   link the issue if there is one, describe tests run, and call out data or API
-   migrations. A maintainer reviews and merges it after checks pass.
-3. When a set of changes is ready for release, a maintainer opens a pull
-   request from `development` into `main`. A merge to `main` is the release
-   boundary; the Android workflow publishes an APK when app source or build
-   inputs changed.
-4. Immediately after the release merges, open a pull request from `main` back
-   into `development`, before merging more development work. Merge it with a
-   merge commit so `development` includes the release commit in its history.
-   Do not squash or rebase the sync pull request. If `development` has already
-   advanced and its up-to-date rule blocks the direct pull request, create a
-   short-lived branch from `development`, merge `main` into that branch, and
-   merge the branch into `development` by pull request with a merge commit.
+1. Start a `feature/`, `fix/` or `docs/` branch from current `development`.
+2. Open a PR into `development`. Describe the change, link any related issue,
+   report test results and call out data or API migrations. A maintainer
+   reviews and merges it after checks pass.
+3. For a release, open a PR from `development` into `main`. After it merges,
+   [sync the branches](#sync-after-a-release-or-hotfix).
 
-All changes, including documentation and infrastructure, follow this pull
-request flow. Do not push directly to `development` or `main`, or merge your
-own pull request. Maintainers may use a `fix/` branch from `main` for an
-urgent release fix, then carry that fix back to `development` through a pull
-request.
+The required `changes` check accepts PRs into `main` only from `development`
+or a named `hotfix/` branch.
+
+### Hotfixes
+
+Maintainers can use this exception for an urgent production incident or a
+failed release. Keep routine fixes and features on the normal path.
+
+1. Start with a clean working tree and branch from the latest `origin/main`. For example, run
+
+   ```sh
+   git fetch origin main
+   git switch --no-track -c hotfix/android-release-verification origin/main
+   ```
+
+2. Reproduce the failure, apply the smallest relevant fix and test it. If
+   the fix already has a PR against `development`, cherry-pick only the
+   relevant commit. Link the replacement PR before closing the original.
+3. Check the diff against `origin/main`, push the hotfix branch and open a
+   PR **into `main`** titled **HOTFIX** followed by a short description.
+   Include the impact, verification results and any recovery steps.
+4. Obtain the usual review and wait for required checks. If `main` advances,
+   update from `main` and retest. Do not merge `development` into the hotfix.
+5. After merge, open the sync PR immediately. Verify recovery, including
+   [restarting a failed Android release](docs/android-releases.md#recover-a-failed-release)
+   when applicable.
+
+### Sync after a release or hotfix
+
+Immediately open a PR from `main` into `development` before merging any
+further development work. Use a **merge commit** to preserve ancestry.
+Do not squash or rebase the sync, even if the files already match.
+
+If the up-to-date rule blocks the direct PR, branch from current
+`origin/development`, merge `origin/main` into that branch and resolve any
+conflicts there. Open a replacement PR into `development` and merge it with
+a merge commit. After fetching both branches, verify the sync with
+`git merge-base --is-ancestor origin/main origin/development`.
 
 ## Set up and find the code
 
