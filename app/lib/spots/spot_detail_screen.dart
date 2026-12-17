@@ -1,3 +1,5 @@
+import '../community/community.dart';
+
 import 'dart:io';
 import 'dart:convert';
 import 'dart:ui';
@@ -297,6 +299,17 @@ class _SpotDetailScreenState extends State<SpotDetailScreen> {
   Future<void> _takeAnotherPhoto() async {
     final captures = widget.captureLibrary;
     final file = _reference;
+    if (Community.current?.hidden(
+          widget.selected.project,
+          widget.selected.spot.observationId,
+          widget.selected.spot.contributorId,
+        ) ==
+        true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The reference photo is hidden.')),
+      );
+      return;
+    }
     if (captures == null || file == null || _starting) return;
     final revision = _revision;
     final selected = widget.selected;

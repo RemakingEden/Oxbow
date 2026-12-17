@@ -51,6 +51,7 @@ class PublishedSpot {
   const PublishedSpot._({
     required this.spotId,
     required this.observationId,
+    this.contributorId,
     required this.name,
     required this.latitude,
     required this.longitude,
@@ -58,6 +59,7 @@ class PublishedSpot {
     required this.image,
   });
   final String spotId;
+  final String? contributorId;
   final String observationId;
   final String name;
   final String capturedAt;
@@ -103,6 +105,7 @@ class PublishedSpot {
     return PublishedSpot._(
       spotId: spotId,
       observationId: observationId,
+      contributorId: json['contributorId'] as String?,
       name: name,
       latitude: latitude.toDouble(),
       longitude: longitude.toDouble(),
@@ -117,6 +120,7 @@ class PublishedSpot {
     'position': {'latitude': latitude, 'longitude': longitude},
     'capturedAt': capturedAt,
     'image': image.toJson(),
+    'contributorId': ?contributorId,
   };
 }
 

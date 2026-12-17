@@ -216,3 +216,26 @@ docker rm -f oxbow-test-db
 ```
 
 Tests use `TEST_DATABASE_URL` when set. Schema changes go in a new numbered migration; startup serializes migrations with a PostgreSQL advisory lock. Follow the [code style guide](../docs/code-style.md) and update the [OpenAPI contract](../api/openapi.yaml) when wire behavior changes.
+
+## Moderating project photos
+
+Upgrade the backend and apply migration 013 before distributing the new app.
+Back up the database and photos first. Use the matching backend version to
+restore an older backup, then upgrade. Older servers cannot receive reports.
+
+Assign an administrator to check **Administrator access → Reported photos**
+regularly and respond promptly. The queue shows the oldest 50 reported photos
+first. Duplicate reasons are combined. Review the image and reasons, then
+dismiss unfounded reports or act on abuse. Use **Block uploads** before
+removing content if needed. Blocking leaves the report open for review.
+Deleting a repeat photo is permanent. Removing a first photo hides the whole
+spot and starts the usual spot removal period. A restored spot can bring
+unresolved reports back into the queue.
+
+The app’s photo menu lets viewers report or hide a photo. For identified
+contributions they can also report or block the contributor. Viewer blocks
+hide matching timeline photos locally. Administrator blocks reject uploads
+using that project token. Neither is a ban on a person. Resetting the app
+creates a new identity. Legacy clients without tokens still work, and photos
+without identifiers can only be handled individually. Keep a public contact
+route available for concerns about project operators or older servers.

@@ -1,3 +1,5 @@
+import '../community/community.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -230,6 +232,10 @@ class CaptureUploadApi {
       )..followRedirects = false;
       confirm.headers['Accept'] = 'application/json';
       confirm.headers['Content-Type'] = 'application/json';
+      final community = Community.current;
+      if (community != null) {
+        confirm.headers['X-Oxbow-Contributor'] = community.token(project);
+      }
       confirm.headers['X-Rewilding-Installation'] = intent.projectId;
       if (secret != null) {
         confirm.headers['Authorization'] = administratorAuthorization(secret);
@@ -256,6 +262,10 @@ class CaptureUploadApi {
         abortTrigger: attempt.aborted.future,
       )..followRedirects = false;
       request.headers['Accept'] = 'application/json';
+      final community = Community.current;
+      if (community != null) {
+        request.headers['X-Oxbow-Contributor'] = community.token(project);
+      }
       request.headers['X-Rewilding-Installation'] = intent.projectId;
       if (secret != null) {
         request.headers['Authorization'] = administratorAuthorization(secret);

@@ -1,3 +1,4 @@
+import { contributor } from "../moderation/reports.js";
 import multipart from "@fastify/multipart";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
@@ -232,6 +233,7 @@ export function registerSpots(
       try {
         const access = await resolveAccess(request, reply, pool, config);
         if (!access) return reply;
+        const author = await contributor(request, pool);
         const { metadata, bytes } = await readCapture(request, false, (value) =>
           reserve(
             request.params.spotId,
@@ -250,14 +252,19 @@ export function registerSpots(
           );
           if (!complete.rowCount) await moderation.check(bytes);
         }
-        return await storage.save(request.params.spotId, metadata, bytes, () =>
-          reserve(
-            request.params.spotId,
-            metadata,
-            undefined,
-            true,
-            access.isAdministrator,
-          ),
+        return await storage.save(
+          request.params.spotId,
+          metadata,
+          bytes,
+          () =>
+            reserve(
+              request.params.spotId,
+              metadata,
+              undefined,
+              true,
+              access.isAdministrator,
+            ),
+          author,
         );
       } catch (error) {
         return failure(reply, error);
@@ -271,6 +278,7 @@ export function registerSpots(
       try {
         const access = await resolveAccess(request, reply, pool, config);
         if (!access) return reply;
+        const author = await contributor(request, pool);
         const { metadata, bytes } = await readCapture(request, true, (value) =>
           reserve(
             request.params.spotId,
@@ -303,6 +311,7 @@ export function registerSpots(
               true,
               access.isAdministrator,
             ),
+          author,
         );
       } catch (error) {
         return failure(reply, error);

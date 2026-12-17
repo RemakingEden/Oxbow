@@ -1,3 +1,5 @@
+import '../community/community.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -107,6 +109,10 @@ class CaptureReviewApi {
       final request = http.MultipartRequest('PUT', _uri(intent))
         ..followRedirects = false;
       request.headers['Accept'] = 'application/json';
+      final community = Community.current;
+      if (community != null) {
+        request.headers['X-Oxbow-Contributor'] = community.token(project);
+      }
       request.headers['X-Rewilding-Installation'] = intent.projectId;
       String? secret;
       try {

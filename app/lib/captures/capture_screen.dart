@@ -1,3 +1,5 @@
+import '../community/community.dart';
+
 import 'dart:io';
 import 'dart:async';
 import 'dart:math' as math;
@@ -349,6 +351,9 @@ class _CaptureScreenState extends State<CaptureScreen>
     if (_busy || !_ready || _attempt != null || !widget.library.ready) {
       return;
     }
+    final community = Community.current;
+    if (community != null && !await community.accept(context)) return;
+    if (!mounted) return;
     setState(() {
       _error = null;
     });

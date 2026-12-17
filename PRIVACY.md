@@ -41,6 +41,23 @@ Oxbow does not include advertising, analytics, or in-app purchase SDKs, and
 the app has no feature that sells user data. Data you choose to publish is
 delivered to your chosen project backend for the features above.
 
+## Community moderation
+
+Oxbow remembers your agreement to the community guidelines, hidden photos and
+blocked contributors on this device. For uploads it uses a random local key
+to generate a different contributor token for each project address and project
+installation. The project receives the token. Its server stores a hash with
+the photo and includes that identifier in photo listings so people can hide
+other photos from the same contributor. People can link contributions in
+that project. The identifier does not require a name or an account.
+
+Reporting sends the selected photo ID and reason to the project operator for
+moderation. Administrators can dismiss reports, remove content and block
+uploads from that identifier. Reports are kept until dismissed or the photo
+is deleted. Project blocks persist until the operator removes them. Clearing
+app data resets local choices and the contributor key. It does not erase
+reports or photos on the server.
+
 ## Security and retention
 
 Oxbow normally uses HTTPS for project connections. You can explicitly allow

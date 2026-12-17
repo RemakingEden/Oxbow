@@ -1,3 +1,5 @@
+import '../community/community.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 
@@ -43,6 +45,9 @@ class _SpotDescriptionEditorState extends State<SpotDescriptionEditor> {
   }
 
   Future<void> _save() async {
+    final community = Community.current;
+    if (community != null && !await community.accept(context)) return;
+    if (!mounted) return;
     if (_saving) return;
     setState(() {
       _saving = true;

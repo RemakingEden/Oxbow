@@ -166,3 +166,92 @@ test("a visitor cannot promote an administrator-staged photo without moderation"
     await f.close();
   }
 });
+
+test("project reports, administrator actions and contributor blocks", async () => {
+  const f = await fixture();
+  const app = await createApp(
+    f.pool,
+    readConfig({
+      DATABASE_URL: "postgres://localhost/test",
+      ADMIN_SECRET: "a".repeat(64),
+      PHOTO_DIRECTORY: f.root,
+      ALLOW_VISITOR_SPOT_CREATION: "true",
+    }),
+  );
+  const visitor = { "x-rewilding-installation": f.id };
+  const admin = { ...visitor, authorization: `Bearer ${"a".repeat(64)}` };
+  const token = "b".repeat(64);
+  const upload = async (
+    metadata: ReturnType<typeof manifest>,
+    spot: string,
+  ) => {
+    const data = multipart(metadata);
+    return app.inject({
+      method: "PUT",
+      url: `/api/v1/spots/${spot}`,
+      payload: data.payload,
+      headers: { ...visitor, ...data.headers, "x-oxbow-contributor": token },
+    });
+  };
+  try {
+    const photo = manifest(),
+      spot = randomUUID();
+    const saved = await upload(photo, spot);
+    assert.equal(saved.statusCode, 200, saved.body);
+    const history = await app.inject({
+      url: `/api/v1/spots/${spot}/observations`,
+      headers: visitor,
+    });
+    assert.equal(
+      history.json().observations[0].contributorId,
+      createHash("sha256").update(token).digest("hex"),
+    );
+    const url = "/api/v1/admin/reports";
+    const target = url + "/" + photo.observationId;
+    for (const headers of [visitor, admin]) {
+      const result = await app.inject({ url, headers });
+      assert.equal(result.statusCode, headers === visitor ? 403 : 200);
+    }
+    for (const reason of [
+      "Privacy concern",
+      "Privacy concern",
+      "Contributor abuse",
+    ]) {
+      const response = await app.inject({
+        method: "POST",
+        url: `/api/v1/observations/${photo.observationId}/reports`,
+        headers: visitor,
+        payload: { reason },
+      });
+      assert.equal(response.statusCode, 204, response.body);
+    }
+    const queue = async () =>
+      (await app.inject({ url, headers: admin })).json();
+    assert.deepEqual(await queue(), [
+      {
+        id: photo.observationId,
+        spot,
+        kind: "baseline",
+        reasons: ["Contributor abuse", "Privacy concern"],
+        blockable: true,
+      },
+    ]);
+    for (const headers of [visitor, admin]) {
+      assert.equal(
+        (await app.inject({ method: "POST", url: target + "/block", headers }))
+          .statusCode,
+        headers === visitor ? 403 : 204,
+      );
+    }
+    assert.equal((await upload(manifest(), randomUUID())).statusCode, 403);
+    assert.equal(
+      (await app.inject({ method: "DELETE", url: target, headers: admin }))
+        .statusCode,
+      204,
+    );
+    assert.deepEqual(await queue(), []);
+  } finally {
+    await app.close();
+    await f.close();
+  }
+});

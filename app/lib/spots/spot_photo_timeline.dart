@@ -1,5 +1,10 @@
+import '../community/community.dart';
+
 import 'dart:async';
 import 'dart:io';
+
+import '../community/reports.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -172,6 +177,18 @@ class _ScopedPhotoTimeline extends StatefulWidget {
 }
 
 class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
+  bool _hidden(String id, String? author) =>
+      Community.current?.hidden(widget.selected.project, id, author) ?? false;
+  bool get _referenceHidden => _hidden(
+    widget.selected.spot.observationId,
+    widget.selected.spot.contributorId,
+  );
+  Widget get _hiddenPhoto => const ColoredBox(
+    color: Colors.black87,
+    child: Center(
+      child: Text('Photo hidden', style: TextStyle(color: Colors.white)),
+    ),
+  );
   void _refreshView(VoidCallback change) => setState(change);
   List<PublishedObservation> _allRows = [];
   List<PublishedObservation> _rows = [];
@@ -225,6 +242,7 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
       rows.add(
         PublishedObservation.fromJson({
           'observationId': widget.selected.spot.observationId,
+          'contributorId': widget.selected.spot.contributorId,
           'capturedAt': widget.selected.spot.capturedAt,
           'receivedAt': widget.selected.spot.capturedAt,
           'image': widget.selected.spot.image.toJson(),
@@ -728,7 +746,9 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
           ),
         const SizedBox(height: 8),
         if (_rows.isEmpty) ...[
-          if (_reference != null)
+          if (_referenceHidden)
+            _viewport(_hiddenPhoto)
+          else if (_reference != null)
             _viewport(
               Stack(
                 fit: StackFit.expand,
@@ -746,6 +766,16 @@ class _ScopedPhotoTimelineState extends State<_ScopedPhotoTimeline> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          if (_reference != null && Community.current != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: PhotoMenu(
+                widget.selected.project,
+                widget.selected.spot.observationId,
+                widget.selected.spot.contributorId,
+                () => setState(() {}),
               ),
             ),
           if (_reference == null)

@@ -18,6 +18,7 @@ const postgresMajorVersionDivisor = 10_000;
 export interface ObservationRow {
   observation_id: string;
   spot_id: string;
+  contributor_id: string | null;
   kind: "baseline" | "repeat";
   metadata: Manifest;
   fingerprint: string;
@@ -27,7 +28,10 @@ export interface ObservationRow {
   publication_state: "processing" | "visible" | "deleting";
   publication_deadline: string | null;
 }
-interface SpotBaselineRecord extends Omit<ObservationRow, "kind"> {
+interface SpotBaselineRecord extends Omit<
+  ObservationRow,
+  "kind" | "contributor_id"
+> {
   description_markdown: string;
   description_revision: number;
   removal_state: "active" | "marked" | "purging";
@@ -65,7 +69,7 @@ export async function readProjectInventory(pool: Pool) {
         "SELECT version FROM schema_migrations ORDER BY version",
       )
     ).rows.map((row) => row.version);
-    if (JSON.stringify(versions) !== "[1,2,3,4,5,6,7,8,9,10,11,12]")
+    if (JSON.stringify(versions) !== "[1,2,3,4,5,6,7,8,9,10,11,12,13]")
       throw new MaintenanceFailure(
         "Unsupported project schema; use matching application version",
       );
@@ -81,6 +85,14 @@ export async function readProjectInventory(pool: Pool) {
         "SELECT to_jsonb(t) AS record FROM spot_baselines t ORDER BY spot_id",
       )
     ).rows.map((row) => row.record);
+    const reports = (
+      await client.query(
+        "SELECT observation_id,reason,created_at FROM photo_reports ORDER BY observation_id,reason",
+      )
+    ).rows;
+    const blocks = (
+      await client.query("SELECT id FROM blocked_contributors ORDER BY id")
+    ).rows;
     const observations = (
       await client.query<{ record: ObservationRow }>(
         "SELECT to_jsonb(t) AS record FROM observations t ORDER BY observation_id",
@@ -134,6 +146,7 @@ export async function readProjectInventory(pool: Pool) {
       if (row.kind === "baseline") {
         const {
           kind: _,
+          contributor_id: _contributor,
           publication_state: _publicationState,
           publication_deadline: _publicationDeadline,
           ...baseline
@@ -220,6 +233,8 @@ export async function readProjectInventory(pool: Pool) {
         observations,
         stabilisationWork,
         purgedObservations,
+        reports,
+        blocks,
       }),
     };
   } catch (error) {

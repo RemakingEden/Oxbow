@@ -1,3 +1,5 @@
+import 'community/community.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -221,6 +223,11 @@ class _OxbowAppState extends State<OxbowApp> with WidgetsBindingObserver {
         databaseFactory,
         path.join(await getDatabasesPath(), 'projects.sqlite'),
       );
+      if (!mounted) {
+        await store.database.close();
+        return;
+      }
+      Community.current = await Community.open(store.database);
       if (!mounted) {
         await store.database.close();
         return;

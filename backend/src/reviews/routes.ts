@@ -1,3 +1,4 @@
+import { contributor } from "../moderation/reports.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import type { Config } from "../config.js";
@@ -173,6 +174,7 @@ export function registerReviewRoutes(
       try {
         const access = await resolveAccess(request, reply, pool, config);
         if (!access) return reply;
+        await contributor(request, pool);
         const { metadata, bytes } = await readStage(request, async (value) => {
           if (!validId(request.params.uuid))
             throw new StorageFailure(400, "Invalid review identifier");
@@ -333,6 +335,7 @@ export function registerReviewRoutes(
           photos,
           storage,
           access.isAdministrator,
+          await contributor(request, pool),
         );
       } catch (error) {
         return failure(reply, error);

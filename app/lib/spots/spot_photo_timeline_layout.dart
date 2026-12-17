@@ -121,6 +121,10 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
 
     final earlierRow = _shownEarlierRow!;
     final laterRow = _shownLaterRow!;
+    if (_hidden(earlierRow.observationId, earlierRow.contributorId) ||
+        _hidden(laterRow.observationId, laterRow.contributorId)) {
+      return _hiddenPhoto;
+    }
     final earlierFrame = _frames[earlierRow.observationId]!;
     final laterFrame = _frames[laterRow.observationId]!;
     if (_pairAligned(earlierRow, laterRow, _shownMethod, _shownStatus)) {
@@ -283,6 +287,16 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
+      if (Community.current != null &&
+          _rows.isNotEmpty &&
+          _earlier == _later &&
+          _localCapture(_rows[_earlier]) == null)
+        PhotoMenu(
+          widget.selected.project,
+          _rows[_earlier].observationId,
+          _rows[_earlier].contributorId,
+          () => _refreshView(() {}),
+        ),
       if (widget.onDeletePhoto != null &&
           _rows.isNotEmpty &&
           _earlier == _later &&
@@ -450,6 +464,8 @@ extension _SpotPhotoTimelineLayout on _ScopedPhotoTimelineState {
     return FullscreenPhotoViewer(
       photograph: hasRows
           ? _photograph()
+          : _referenceHidden
+          ? _hiddenPhoto
           : _reference != null
           ? Stack(
               fit: StackFit.expand,

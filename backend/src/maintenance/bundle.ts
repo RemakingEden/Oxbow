@@ -79,7 +79,7 @@ function manifestFrom(raw: string): BundleManifest {
     manifest.formatVersion === 2 &&
       manifest.postgresMajor === 16 &&
       JSON.stringify(manifest.schemaVersions) ===
-        "[1,2,3,4,5,6,7,8,9,10,11,12]",
+        "[1,2,3,4,5,6,7,8,9,10,11,12,13]",
     "Unsupported backup version",
   );
   check(

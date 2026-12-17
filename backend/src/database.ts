@@ -28,6 +28,7 @@ export async function migrate(pool: Pool): Promise<void> {
       "010_review_quota_owner.sql",
       "011_spot_removal.sql",
       "012_observation_removal.sql",
+      "013_photo_reports.sql",
     ];
     for (const [index, filename] of migrations.entries()) {
       const version = index + 1;

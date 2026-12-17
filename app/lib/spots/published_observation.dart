@@ -9,9 +9,11 @@ class PublishedObservation {
     this.observationId,
     this.capturedAt,
     this.receivedAt,
-    this.image,
-  );
+    this.image, [
+    this.contributorId,
+  ]);
   final String observationId;
+  final String? contributorId;
   final String capturedAt;
   final String receivedAt;
   final ImageFacts image;
@@ -49,6 +51,7 @@ class PublishedObservation {
       json['capturedAt'] as String,
       json['receivedAt'] as String,
       ImageFacts.fromJson(image),
+      json['contributorId'] as String?,
     );
   }
   Map<String, Object> toJson() => {
@@ -56,6 +59,7 @@ class PublishedObservation {
     'capturedAt': capturedAt,
     'receivedAt': receivedAt,
     'image': image.toJson(),
+    'contributorId': ?contributorId,
   };
   bool matchesReference(PublishedSpot spot) =>
       observationId == spot.observationId &&

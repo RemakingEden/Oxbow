@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../projects/project.dart';
+import '../community/reports.dart';
 import 'administrator_secrets.dart';
 import 'project_access_api.dart';
 import 'project_access_controller.dart';
@@ -137,6 +138,17 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                       onPressed: _controller.busy ? null : _controller.refresh,
                       child: const Text('Check access'),
                     ),
+                    if (access?.isAdministrator == true)
+                      TextButton(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ReportQueue(widget.project, widget.secrets),
+                          ),
+                        ),
+                        child: const Text('Reported photos'),
+                      ),
                     if (_controller.hasSavedSecret)
                       TextButton(
                         onPressed: _controller.busy ? null : _controller.forget,

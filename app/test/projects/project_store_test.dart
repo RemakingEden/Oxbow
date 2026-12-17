@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:convert';
 
+import 'package:rewilding_app/community/community.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:rewilding_app/projects/project.dart';
@@ -22,6 +24,21 @@ void main() {
   tearDown(() async {
     await store.database.close();
     await directory.delete(recursive: true);
+  });
+  test('contributor identity and blocking survive restart and stay project specific', () async {
+    final a = Project.fromJson(discovery(), 'https://a.example');
+    final b = Project.fromJson(discovery(), 'https://b.example');
+    final first = await Community.open(store.database);
+    expect(first.token(a), isNot(first.token(b)));
+    await first.hide(a, 'photo', 'author');
+    await store.database.close();
+    store = await ProjectStore.open(databaseFactoryFfi, file);
+    final next = await Community.open(store.database);
+    expect(next.token(a), first.token(a));
+    expect(next.hidden(a, 'another', 'author'), isTrue);
+    expect(next.hidden(a, 'photo', null), isTrue);
+    expect(next.hidden(b, 'photo', 'author'), isFalse);
+    expect(next.hidden(a, 'another', null), isFalse);
   });
   test(
     'version-one upgrade preserves all projects and persists distinct colours',
