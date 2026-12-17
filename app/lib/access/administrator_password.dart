@@ -5,9 +5,15 @@ import 'package:local_auth/local_auth.dart';
 Future<bool> authenticateAdministrator(String reason) =>
     LocalAuthentication().authenticate(localizedReason: reason);
 
-Future<bool> copyAdministratorPassword(String password) async =>
+Future<bool> copyAdministratorPassword(
+  String password, {
+  Duration lifetime = const Duration(minutes: 5),
+}) async =>
     await const MethodChannel('com.oxbowapp.oxbow/administrator')
-        .invokeMethod<bool>('copyPassword', password) ==
+        .invokeMethod<bool>('copyPassword', {
+          'password': password,
+          'expirySeconds': lifetime.inSeconds,
+        }) ==
     true;
 
 class AdministratorPassword extends StatelessWidget {

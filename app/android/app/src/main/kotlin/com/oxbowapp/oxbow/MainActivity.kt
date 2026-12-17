@@ -18,8 +18,12 @@ class MainActivity : FlutterFragmentActivity() {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
-                val password = call.arguments as? String
-                result.success(password != null && administratorClipboard.copy(password))
+                val password = call.argument<String>("password")
+                val seconds = call.argument<Int>("expirySeconds")
+                result.success(
+                    password != null && seconds != null && seconds in 1..300 &&
+                        administratorClipboard.copy(password, seconds * 1000L)
+                )
             }
         captureGallery = CaptureGallery(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SENSORS_CHANNEL)

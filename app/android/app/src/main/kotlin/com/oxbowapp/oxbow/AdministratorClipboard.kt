@@ -17,7 +17,7 @@ internal class AdministratorClipboard(private val activity: MainActivity) {
     private val handler = Handler(Looper.getMainLooper())
     private val cleanup = Runnable { checkExpiry() }
 
-    fun copy(password: String): Boolean {
+    fun copy(password: String, lifetimeMillis: Long): Boolean {
         val manager = clipboard ?: return false
         if (password.isEmpty() || !activity.hasWindowFocus()) return false
         val marker = UUID.randomUUID().toString()
@@ -29,7 +29,7 @@ internal class AdministratorClipboard(private val activity: MainActivity) {
         manager.setPrimaryClip(clip)
         pending.edit()
             .putString(MARKER, marker)
-            .putLong(DEADLINE, SystemClock.elapsedRealtime() + LIFETIME)
+            .putLong(DEADLINE, SystemClock.elapsedRealtime() + lifetimeMillis)
             .apply()
         checkExpiry()
         return true
@@ -39,7 +39,7 @@ internal class AdministratorClipboard(private val activity: MainActivity) {
         handler.removeCallbacks(cleanup)
         val marker = pending.getString(MARKER, null) ?: return
         val remaining = pending.getLong(DEADLINE, 0) - SystemClock.elapsedRealtime()
-        if (remaining in 1L..LIFETIME) {
+        if (remaining in 1L..MAX_LIFETIME_MS) {
             handler.postDelayed(cleanup, remaining)
             return
         }
@@ -66,7 +66,7 @@ internal class AdministratorClipboard(private val activity: MainActivity) {
     }
 
     private companion object {
-        const val LIFETIME = 30_000L
+        const val MAX_LIFETIME_MS = 300_000L
         const val MARKER = "com.oxbowapp.oxbow.clip_id"
         const val DEADLINE = "deadline"
     }

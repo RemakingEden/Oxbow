@@ -27,7 +27,7 @@ particular project server, contact that project's operator.
   authenticate on your device to show or copy a hidden password. While the
   password is visible, you can copy it without another prompt. Copying puts
   the password on the device clipboard, where other apps may read it.
-  Oxbow requests removal after 30 seconds. On Android, removal may wait
+  Oxbow requests removal after five minutes. On Android, removal may wait
   until you return to the app. This cannot erase copies already saved by
   other apps. Anyone you share the password with can administer the project.
   Oxbow does not create an individual user account for you.

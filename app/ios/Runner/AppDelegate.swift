@@ -22,13 +22,15 @@ import UIKit
         return
       }
       guard UIApplication.shared.applicationState == .active,
-            let password = call.arguments as? String, !password.isEmpty else {
+            let arguments = call.arguments as? [String: Any],
+            let seconds = arguments["expirySeconds"] as? Int, (1...300).contains(seconds),
+            let password = arguments["password"] as? String, !password.isEmpty else {
         result(false)
         return
       }
       UIPasteboard.general.setItems(
         [["public.utf8-plain-text": password]],
-        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
+        options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(TimeInterval(seconds))]
       )
       result(true)
     }

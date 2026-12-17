@@ -11,6 +11,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const SizedBox.shrink());
+    const lifetime = Duration(seconds: 30);
     const sample = 'Oxbow clipboard test';
     const replacement = 'Newer clipboard test';
     Future<String?> contents() async =>
@@ -20,16 +21,19 @@ void main() {
       var copied = false;
       for (var attempt = 0; attempt < 30 && !copied; attempt++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
-        copied = await copyAdministratorPassword(sample);
+        copied = await copyAdministratorPassword(sample, lifetime: lifetime);
       }
       expect(copied, isTrue);
       expect(await contents(), sample);
-      await Future<void>.delayed(const Duration(seconds: 31));
+      await Future<void>.delayed(lifetime + const Duration(seconds: 1));
       expect(await contents(), anyOf(isNull, isEmpty));
 
-      expect(await copyAdministratorPassword(sample), isTrue);
+      expect(
+        await copyAdministratorPassword(sample, lifetime: lifetime),
+        isTrue,
+      );
       await Clipboard.setData(const ClipboardData(text: replacement));
-      await Future<void>.delayed(const Duration(seconds: 31));
+      await Future<void>.delayed(lifetime + const Duration(seconds: 1));
       expect(await contents(), replacement);
     } finally {
       if (const {sample, replacement}.contains(await contents())) {

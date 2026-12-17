@@ -134,7 +134,9 @@ void main() {
         const MethodChannel('com.oxbowapp.oxbow/administrator'),
         (call) async {
           expect(call.method, 'copyPassword');
-          copied = call.arguments as String;
+          final args = call.arguments as Map;
+          expect(args['expirySeconds'], 300);
+          copied = args['password'] as String;
           return true;
         },
       );
