@@ -490,7 +490,9 @@ class SpotApi {
             'capturedAt': metadata['capturedAt'],
             'image': metadata['image'],
           });
-          if (jsonEncode(actual.toJson()) != jsonEncode(spot.toJson()) ||
+          // Contributor attribution comes from the feed, outside the capture manifest.
+          final expected = spot.toJson()..remove('contributorId');
+          if (jsonEncode(actual.toJson()) != jsonEncode(expected) ||
               receipt['installationId'] != project.installationId ||
               receipt['observationId'] != spot.observationId ||
               receipt['checksum'] != spot.image.checksum ||

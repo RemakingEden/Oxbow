@@ -343,6 +343,16 @@ void main() {
     };
     await expectLater(api.list(meadow), throwsA(isA<SpotReadFailure>()));
   });
+  test(
+    'reference accepts a contributor ID supplied only in the feed',
+    () async {
+      final spot = PublishedSpot.fromJson({
+        ...summary(),
+        'contributorId': 'a' * 64,
+      });
+      expect(await api.reference(meadow, spot), referenceBytes);
+    },
+  );
   test('reference checks detail receipt and exact bytes', () async {
     final spot = PublishedSpot.fromJson(summary());
     expect(await api.reference(meadow, spot), referenceBytes);
