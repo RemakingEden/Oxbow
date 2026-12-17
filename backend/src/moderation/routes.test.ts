@@ -270,6 +270,19 @@ test("project reports, administrator actions and contributor blocks", async () =
     });
     assert.equal(repeatBlock.statusCode, 409);
     assert.equal(repeatBlock.json().code, "contributor_not_blockable");
+    await f.pool.query(
+      `UPDATE spot_baselines SET removal_state='marked', recycled_at=now(),
+         purge_after=now()+interval '1 day' WHERE spot_id=$1`,
+      [spot],
+    );
+    const removed = await app.inject({
+      method: "POST",
+      url: `/api/v1/observations/${photo.observationId}/reports`,
+      headers: visitor,
+      payload: { reason: "Privacy concern" },
+    });
+    assert.equal(removed.statusCode, 404);
+    assert.equal(removed.json().code, "photo_not_found");
     assert.equal(
       (await app.inject({ method: "DELETE", url: target, headers: admin }))
         .statusCode,

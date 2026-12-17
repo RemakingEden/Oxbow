@@ -18,23 +18,20 @@ export async function recordReport(
   observationId: string,
   reason: string,
 ): Promise<boolean> {
-  const values = [observationId, reason];
-  const inserted = await pool.query(
-    `INSERT INTO photo_reports (observation_id, reason)
-     SELECT observations.observation_id, $2
-     FROM observations JOIN spot_baselines USING (spot_id)
-     WHERE observations.observation_id = $1 AND observations.state = 'complete'
-       AND publication_state = 'visible' AND removal_state = 'active'
-     ON CONFLICT DO NOTHING`,
-    values,
+  // Return eligibility even when another viewer already supplied this reason.
+  const eligible = await pool.query(
+    `WITH photo AS (
+       SELECT o.observation_id FROM observations o JOIN spot_baselines s USING (spot_id)
+       WHERE o.observation_id = $1 AND o.state = 'complete'
+         AND o.publication_state = 'visible' AND s.removal_state = 'active'
+     ), submitted AS (
+       INSERT INTO photo_reports (observation_id, reason)
+       SELECT observation_id, $2 FROM photo ON CONFLICT DO NOTHING
+     )
+     SELECT observation_id FROM photo`,
+    [observationId, reason],
   );
-  if (inserted.rowCount === 1) return true;
-  // A concurrent submission can commit after the insert's snapshot.
-  const existing = await pool.query(
-    "SELECT 1 FROM photo_reports WHERE observation_id = $1 AND reason = $2",
-    values,
-  );
-  return existing.rowCount === 1;
+  return eligible.rowCount === 1;
 }
 
 interface ReportSummary {
