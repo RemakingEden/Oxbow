@@ -12,7 +12,6 @@ import {
 
 const $ = (id) => document.getElementById(id);
 const views = ['intro', 'status-panel', 'map-view', 'spot-view'];
-const imageUrls = new Set();
 const maxJsonBytes = 1024 * 1024;
 const maxImageBytes = 26 * 1024 * 1024;
 const maxAlignedImageBytes = 96 * 1024 * 1024;
@@ -297,7 +296,6 @@ async function downloadPhoto(baseUrl, project, observation, method = 'original')
     const image = new Image();
     image.src = url;
     await image.decode();
-    imageUrls.add(url);
     return url;
   } catch {
     URL.revokeObjectURL(url);
@@ -442,9 +440,5 @@ async function start() {
     );
   }
 }
-
-window.addEventListener('pagehide', () => {
-  for (const url of imageUrls) URL.revokeObjectURL(url);
-});
 
 start();
