@@ -239,7 +239,7 @@ class SharedSpots extends ChangeNotifier {
       secret,
     );
     _history.removeScope(spotScope(selected.project));
-    await _history.refreshHistory(selected);
+    await _cache?.removeObservation(selected, observationId);
     _changed();
   }
 

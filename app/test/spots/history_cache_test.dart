@@ -30,6 +30,35 @@ void main() {
     await root.delete(recursive: true);
   });
   test(
+    'legacy spot and history rows accept only one contributor enrichment',
+    () async {
+      final id = 'a' * 64;
+      PublishedSpot spot(String contributor) =>
+          PublishedSpot.fromJson({...summary(), 'contributorId': contributor});
+      PublishedObservation photo(String contributor) =>
+          PublishedObservation.fromJson({
+            ...observation(),
+            'contributorId': contributor,
+          });
+      await cache.merge(meadow, [selected.spot]);
+      await cache.mergeHistory(selected, [
+        PublishedObservation.fromJson(observation()),
+      ]);
+      await cache.merge(meadow, [spot(id)]);
+      await cache.mergeHistory(selected, [photo(id)]);
+      expect((await cache.list(meadow)).single.contributorId, id);
+      expect((await cache.history(selected)).single.contributorId, id);
+      await expectLater(
+        cache.merge(meadow, [spot('b' * 64)]),
+        throwsA(isA<SpotReadFailure>()),
+      );
+      await expectLater(
+        cache.mergeHistory(selected, [photo('b' * 64)]),
+        throwsA(isA<SpotReadFailure>()),
+      );
+    },
+  );
+  test(
     'display cache stays distinct from the exact original and project scope',
     () async {
       final observationRow = PublishedObservation.fromJson(observation());

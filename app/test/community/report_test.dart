@@ -164,33 +164,39 @@ void main() {
       await expectLater(queue.load(), throwsA(isA<SpotReadFailure>()));
     },
   );
-  test('deleting a reported repeat updates the saved timeline', () async {
-    final selected = spots.spots.single;
-    final queue = spots.reportQueue(meadow, secrets);
-    final row = (await queue.load()).single;
-    respond = (_) => http.Response(
-      jsonEncode(
-        historyPage([
-          observation(),
-          observation(id: repeatId, at: '2026-11-04T12:00:00.123456Z'),
-        ]),
-      ),
-      200,
-    );
-    expect(await spots.refreshHistory(selected), hasLength(2));
-    respond = (request) => request.method == 'DELETE'
-        ? http.Response('', 204)
-        : http.Response(jsonEncode(historyPage([observation()])), 200);
-    await queue.resolve(row, ReportAction.deletePhoto);
-    expect(
-      calls.singleWhere((request) => request.method == 'DELETE').url.path,
-      '/api/v1/admin/spots/$spotId/observations/$repeatId',
-    );
-    expect(
-      (await spots.cachedHistory(selected)).single.observationId,
-      referenceId,
-    );
-  });
+  test(
+    'deleting a reported repeat updates the saved timeline even offline',
+    () async {
+      final selected = spots.spots.single;
+      final queue = spots.reportQueue(meadow, secrets);
+      final row = (await queue.load()).single;
+      respond = (_) => http.Response(
+        jsonEncode(
+          historyPage([
+            observation(),
+            observation(id: repeatId, at: '2026-11-04T12:00:00.123456Z'),
+          ]),
+        ),
+        200,
+      );
+      final rows = await spots.refreshHistory(selected);
+      expect(rows, hasLength(2));
+      final file = await cache.saveImage(meadow, rows.last, referenceBytes);
+      respond = (request) => request.method == 'DELETE'
+          ? http.Response('', 204)
+          : http.Response('', 503);
+      await queue.resolve(row, ReportAction.deletePhoto);
+      expect(await file.exists(), isFalse);
+      expect(
+        calls.singleWhere((request) => request.method == 'DELETE').url.path,
+        '/api/v1/admin/spots/$spotId/observations/$repeatId',
+      );
+      expect(
+        (await spots.cachedHistory(selected)).single.observationId,
+        referenceId,
+      );
+    },
+  );
 
   test('removing a baseline updates active, saved and removed spots', () async {
     final queue = spots.reportQueue(meadow, secrets);
