@@ -242,6 +242,28 @@ void main() {
     );
     expect(calls, isEmpty);
   });
+  test(
+    'hidden previews distinguish missing photos from service failures',
+    () async {
+      for (final status in [404, 410, 403, 503]) {
+        respond = (_) => http.Response('', status);
+        await expectLater(
+          spots.hiddenPhotoPreview(meadow, repeatId),
+          throwsA(
+            isA<SpotReadFailure>().having(
+              (error) => error.kind,
+              'kind',
+              status == 404 || status == 410
+                  ? SpotFailureKind.expired
+                  : status == 403
+                  ? SpotFailureKind.access
+                  : SpotFailureKind.unavailable,
+            ),
+          ),
+        );
+      }
+    },
+  );
   test('preview rejects redirects and non-image responses', () async {
     final queue = spots.reportQueue(meadow, secrets);
     final row = (await queue.load()).single;

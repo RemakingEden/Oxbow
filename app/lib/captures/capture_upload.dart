@@ -35,8 +35,8 @@ class CaptureUploadFailure implements Exception {
   ].contains(kind);
   String get message => switch (kind) {
     UploadFailureKind.network => 'Could not reach this project. Your original is safe on this phone. Retry when connected.',
-    UploadFailureKind.credentials => 'Administrator access is required or was rejected. Open Projects to check access, then retry.',
-    UploadFailureKind.permission => 'This project currently requires administrator access to create spots. Check access in Projects, then retry.',
+    UploadFailureKind.credentials => 'Administrator access is required or was rejected. Open Project settings, then retry.',
+    UploadFailureKind.permission => 'This project currently requires administrator access to create spots. Open Project settings, then retry.',
     UploadFailureKind.identity => 'The project identity or address changed. Check its connection before retrying. This photograph has not been redirected.',
     UploadFailureKind.conflict => 'The project identity or saved spot conflicts with this capture. Check the project before retrying.',
     UploadFailureKind.spotUnavailable => 'This spot or its repeat-upload endpoint is unavailable. Check the project or update its backend, then retry.',

@@ -45,6 +45,21 @@ void main() {
       expect(reopened.hiddenPhotoIds(b), ['one']);
     },
   );
+  test(
+    'a missing photo stays hidden after restart until explicitly restored',
+    () async {
+      final project = Project.fromJson(discovery(), 'https://a.example');
+      final community = await Community.open(store.database);
+      await community.hide(project, 'one', null);
+      await community.setPhotoMissing(project, 'one', true);
+      final reopened = await Community.open(store.database);
+      expect(reopened.photoMissing(project, 'one'), isTrue);
+      expect(reopened.hidden(project, 'one', null), isTrue);
+      await reopened.setPhotoMissing(project, 'one', false);
+      expect(reopened.photoMissing(project, 'one'), isFalse);
+      expect(reopened.hidden(project, 'one', null), isTrue);
+    },
+  );
   test('guidelines acceptance applies across projects and restarts', () async {
     final community = await Community.open(store.database);
     expect(community.guidelinesAccepted, isFalse);

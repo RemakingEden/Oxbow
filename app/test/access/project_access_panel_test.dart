@@ -99,6 +99,7 @@ void main() {
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
     expect(find.text('Administrator access verified'), findsOneWidget);
+    expect(find.text('Check access'), findsNothing);
     expect(await secrets.read(project()), secret);
     final hidden = find.widgetWithText(ListTile, 'Hidden photos');
     final reports = find.widgetWithText(ListTile, 'Reported photos');

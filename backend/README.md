@@ -223,7 +223,7 @@ Upgrade the backend and apply migration 013 before distributing the new app.
 Back up the database and photos first. Use the matching backend version to
 restore an older backup, then upgrade. Older servers cannot receive reports.
 
-Assign an administrator to check **Administrator access → Reported photos**
+Assign an administrator to check **Project settings → Reported photos**
 regularly and respond promptly. The queue shows the oldest 50 reported photos
 first. Duplicate reasons are combined. Review the image and reasons, then
 dismiss unfounded reports or act on abuse. Use **Block uploads** before

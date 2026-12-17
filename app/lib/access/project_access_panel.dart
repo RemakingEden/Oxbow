@@ -135,10 +135,6 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                       onPressed: _controller.busy ? null : _unlock,
                       child: const Text('Unlock'),
                     ),
-                    TextButton(
-                      onPressed: _controller.busy ? null : _controller.refresh,
-                      child: const Text('Check access'),
-                    ),
                     if (_controller.hasSavedSecret)
                       TextButton(
                         onPressed: _controller.busy ? null : _controller.forget,

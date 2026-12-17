@@ -9,6 +9,7 @@ import 'package:rewilding_app/community/community.dart';
 import 'package:rewilding_app/community/community_scope.dart';
 import 'package:rewilding_app/projects/project.dart';
 import 'package:rewilding_app/spots/shared_spots.dart';
+import 'package:rewilding_app/spots/shared_spot.dart';
 
 import '../access/test_secrets.dart';
 import '../spots/fixtures.dart';
@@ -25,15 +26,33 @@ class _Access extends Fake implements ProjectAccessApi {
 }
 
 class _OfflineSpots extends Fake implements SharedSpots {
+  bool missing = false;
+  bool restored = false;
   @override
   Future<Uint8List> hiddenPhotoPreview(
     Project project,
     String observationId,
-  ) async => throw StateError('Offline');
+  ) async {
+    if (missing) throw const SpotReadFailure(SpotFailureKind.expired);
+    if (restored) return Uint8List.fromList(referenceBytes);
+    throw StateError('Offline');
+  }
 }
 
 class _LocalSettings extends Fake implements Community {
   final photos = [repeatId];
+  final missing = <String>{};
+  @override
+  bool photoMissing(Project project, String id) => missing.contains(id);
+  @override
+  Future<void> setPhotoMissing(Project project, String id, bool value) async {
+    if (value) {
+      missing.add(id);
+    } else {
+      missing.remove(id);
+    }
+  }
+
   final contributors = ['abcdef12' * 8];
 
   @override
@@ -54,6 +73,7 @@ class _LocalSettings extends Fake implements Community {
 }
 
 void main() {
+  late _OfflineSpots spots;
   Future<void> mount(WidgetTester tester, {bool administrator = false}) async {
     final secrets = TestSecrets();
     addTearDown(secrets.dispose);
@@ -61,7 +81,7 @@ void main() {
     await tester.pumpWidget(
       CommunityScope(
         community: _LocalSettings(),
-        spots: _OfflineSpots(),
+        spots: spots = _OfflineSpots(),
         child: MaterialApp(
           home: Scaffold(
             body: ProjectAccessPanel(
@@ -76,6 +96,31 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('missing photos disappear without changing contributor blocks', (
+    tester,
+  ) async {
+    await mount(tester);
+    spots.missing = true;
+    await tester.tap(find.text('Hidden photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('No hidden photos'), findsOneWidget);
+    expect(find.text('Unhide'), findsNothing);
+    expect(find.text('Preview unavailable'), findsNothing);
+    expect(find.text('Unblock'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    spots.missing = false;
+    await tester.tap(find.text('Hidden photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('No hidden photos'), findsOneWidget);
+    expect(find.text('Unhide'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    spots.restored = true;
+    await tester.tap(find.text('Hidden photos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unhide'), findsOneWidget);
+  });
   testWidgets('administrators can open hidden photos alongside reports', (
     tester,
   ) async {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../access/administrator_screen.dart';
+import '../access/project_settings_screen.dart';
 import '../captures/capture_library.dart';
 import '../access/administrator_secrets.dart';
 import '../access/project_access_api.dart';
@@ -209,13 +209,11 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                   icon: const Icon(Icons.refresh),
                 ),
                 IconButton(
-                  key: ValueKey(
-                    'administrator-access-${project.installationId}',
-                  ),
-                  tooltip: 'Administrator access for ${project.name}',
+                  key: ValueKey('project-settings-${project.installationId}'),
+                  tooltip: 'Settings for ${project.name}',
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(
-                      builder: (_) => AdministratorScreen(
+                      builder: (_) => ProjectSettingsScreen(
                         project: project,
                         api: widget.accessApi,
                         secrets: widget.administratorSecrets,
@@ -223,7 +221,7 @@ class _ProjectPickerScreenState extends State<ProjectPickerScreen> {
                       ),
                     ),
                   ),
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  icon: const Icon(Icons.settings_outlined),
                 ),
                 IconButton(
                   tooltip: 'Remove ${project.name}',

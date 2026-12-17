@@ -38,6 +38,7 @@ extension ReportApi on SpotApi {
         '/api/v1/observations/$observationId/image',
         administratorSecret: administratorSecret,
         useSavedSecret: false,
+        photoPreview: true,
       );
       if (response.headers['content-type']?.split(';').first.trim() !=
           'image/jpeg') {

@@ -520,9 +520,7 @@ void main() {
 
     await tester.tap(
       find.byKey(
-        const ValueKey(
-          'administrator-access-11111111-1111-4111-8111-111111111111',
-        ),
+        const ValueKey('project-settings-11111111-1111-4111-8111-111111111111'),
       ),
     );
     await tester.pumpAndSettle();
@@ -636,7 +634,7 @@ void main() {
     await settle(tester);
     expect(controller.projects.single.name, 'Meadow');
   });
-  testWidgets('each project has its own explicit administrator route', (
+  testWidgets('each project has its own settings cog and access controls', (
     tester,
   ) async {
     await seed(tester);
@@ -648,23 +646,24 @@ void main() {
     await picker(tester);
     expect(find.byType(ProjectAccessPanel), findsNothing);
     expect(adminRequests, 0);
+    expect(find.byTooltip('Settings for Forest'), findsOneWidget);
+    expect(find.byIcon(Icons.settings_outlined), findsNWidgets(2));
     await tester.tap(
       find.byKey(
-        const ValueKey(
-          'administrator-access-22222222-2222-4222-8222-222222222222',
-        ),
+        const ValueKey('project-settings-22222222-2222-4222-8222-222222222222'),
       ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Forest'), findsOneWidget);
+    expect(find.text('Project settings'), findsOneWidget);
+    expect(find.text('Hidden photos'), findsOneWidget);
+    expect(find.text('Check access'), findsNothing);
     expect(find.text('Visitor access'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(
       find.byKey(
-        const ValueKey(
-          'administrator-access-11111111-1111-4111-8111-111111111111',
-        ),
+        const ValueKey('project-settings-11111111-1111-4111-8111-111111111111'),
       ),
     );
     await tester.pumpAndSettle();
@@ -692,7 +691,7 @@ void main() {
       await tester.tap(
         find.byKey(
           const ValueKey(
-            'administrator-access-22222222-2222-4222-8222-222222222222',
+            'project-settings-22222222-2222-4222-8222-222222222222',
           ),
         ),
       );

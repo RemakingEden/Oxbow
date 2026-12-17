@@ -187,6 +187,7 @@ class SpotApi {
     String suffix, {
     bool feed = false,
     bool useSavedSecret = true,
+    bool photoPreview = false,
     String? administratorSecret,
   }) async {
     attempt.check();
@@ -209,6 +210,7 @@ class SpotApi {
         409 => SpotFailureKind.identity,
         401 || 403 => SpotFailureKind.access,
         404 when feed => SpotFailureKind.unsupported,
+        404 || 410 when photoPreview => SpotFailureKind.expired,
         >= 300 && < 400 => SpotFailureKind.identity,
         _ => SpotFailureKind.unavailable,
       });

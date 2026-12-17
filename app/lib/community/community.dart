@@ -74,6 +74,20 @@ class Community {
 
   List<String> hiddenPhotoIds(Project project) =>
       _ids('hide:${_scope(project)}:');
+  // A removed spot may be restored. Keep its hide choice separate from availability.
+  bool photoMissing(Project project, String id) =>
+      _settings.contains('missing:${_scope(project)}:$id');
+
+  Future<void> setPhotoMissing(Project project, String id, bool missing) async {
+    if (photoMissing(project, id) == missing) return;
+    final key = 'missing:${_scope(project)}:$id';
+    if (missing) {
+      await _remember(key);
+    } else {
+      await _forget(key);
+    }
+  }
+
   List<String> blockedContributorIds(Project project) =>
       _ids('block:${_scope(project)}:');
 
