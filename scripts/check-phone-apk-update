@@ -17,7 +17,7 @@ fi
 
 apk_package_name="$(aapt dump badging "$apk_path" | sed -nE "s/^package: name='([^']+)' versionCode='[0-9]+'.*/\1/p")"
 apk_version_code="$(aapt dump badging "$apk_path" | sed -nE "s/^package: name='[^']+' versionCode='([0-9]+)'.*/\1/p")"
-if [[ ! "$apk_package_name" =~ ^org\.rewilding\.rewilding_app(\.feature\.[a-zA-Z0-9.]+)?$ || -z "$apk_version_code" ]]; then
+if [[ ! "$apk_package_name" =~ ^com\.oxbowapp\.oxbow(\.feature\.[a-zA-Z0-9.]+)?$ || -z "$apk_version_code" ]]; then
   echo "APK has an unexpected package name or no version code: $apk_path" >&2
   exit 1
 fi

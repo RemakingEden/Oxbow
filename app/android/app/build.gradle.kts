@@ -50,7 +50,7 @@ if (!hasFeatureSigning && listOf(
 }
 
 android {
-    namespace = "org.oxbow"
+    namespace = "com.oxbowapp.oxbow"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -60,7 +60,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.oxbow"
+        applicationId = "com.oxbowapp.oxbow"
         minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode

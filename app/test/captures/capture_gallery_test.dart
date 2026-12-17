@@ -7,7 +7,7 @@ import 'package:rewilding_app/captures/capture_record.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('org.oxbow/capture_gallery');
+  const channel = MethodChannel('com.oxbowapp.oxbow/capture_gallery');
   const captureId = '11111111-1111-4111-8111-111111111111';
   final image = ImageFacts(
     checksum: 'a' * 64,
