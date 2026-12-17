@@ -134,7 +134,8 @@ jobs:
           "$apksigner" verify --verbose build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
           mapfile -t bundles < <(find build/app/outputs/bundle/release -maxdepth 1 -name '*.aab')
           test "${#bundles[@]}" -eq 1
-          jarsigner -verify "${bundles[0]}" | rg -q 'jar verified'
+          # jarsigner can exit successfully for an unsigned bundle.
+          jarsigner -verify -J-Duser.language=en "${bundles[0]}" | grep -Fx 'jar verified.'
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$RUNNER_TEMP/oxbow-android-arm64.apk"
           cp "${bundles[0]}" "$RUNNER_TEMP/oxbow-play.aab"
           cd "$RUNNER_TEMP"
