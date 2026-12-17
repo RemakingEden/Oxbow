@@ -26,9 +26,11 @@ particular project server, contact that project's operator.
   project's backend when checking or using administrator access. You must
   authenticate on your device to show or copy a hidden password. While the
   password is visible, you can copy it without another prompt. Copying puts
-  the password on the device clipboard, where other apps may read it. Anyone
-  you share it with can administer the project. Oxbow does not create an
-  individual user account for you.
+  the password on the device clipboard, where other apps may read it.
+  Oxbow requests removal after 30 seconds. On Android, removal may wait
+  until you return to the app. This cannot erase copies already saved by
+  other apps. Anyone you share the password with can administer the project.
+  Oxbow does not create an individual user account for you.
 
 The app connects directly to the project backend you choose. That backend
 receives uploaded photos and capture details, as well as network information
