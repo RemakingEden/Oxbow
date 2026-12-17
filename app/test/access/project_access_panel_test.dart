@@ -65,6 +65,7 @@ void main() {
             project: p,
             api: api,
             secrets: secrets,
+            onPrepareLocalSpot: () {},
           ),
         ),
       ),
@@ -100,6 +101,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Administrator access verified'), findsOneWidget);
     expect(find.text('Check access'), findsNothing);
+    expect(find.text('Prepare local spot'), findsNothing);
+    expect(
+      find.textContaining('The original is saved on this phone first.'),
+      findsNothing,
+    );
     expect(await secrets.read(project()), secret);
     final hidden = find.widgetWithText(ListTile, 'Hidden photos');
     final reports = find.widgetWithText(ListTile, 'Reported photos');
@@ -156,6 +162,11 @@ void main() {
       expect(find.text('Access not verified'), findsOneWidget);
       expect(await secrets.read(project()), secret);
       expect(find.textContaining('connection'), findsOneWidget);
+      expect(find.text('Prepare local spot'), findsOneWidget);
+      expect(
+        find.textContaining('The original is saved on this phone first.'),
+        findsOneWidget,
+      );
     },
   );
   testWidgets('checking access disables conflicting controls', (tester) async {

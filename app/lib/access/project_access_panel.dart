@@ -146,14 +146,13 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                 ),
                 if (widget.onPrepareLocalSpot != null &&
                     !_controller.busy &&
-                    (access?.isAdministrator == true ||
-                        (access == null && _controller.hasSavedSecret))) ...[
+                    access == null &&
+                    _controller.hasSavedSecret) ...[
                   const SizedBox(height: 12),
                   const Text(
                     'The original is saved on this phone first. Creation permission is checked again on upload.',
                   ),
-                  if (access == null)
-                    const Text('Administrator access is currently unverified.'),
+                  const Text('Administrator access is currently unverified.'),
                   FilledButton(
                     onPressed: widget.onPrepareLocalSpot,
                     child: const Text('Prepare local spot'),
