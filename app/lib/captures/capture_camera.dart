@@ -31,7 +31,7 @@ class CaptureSensorsPermissionDenied extends CaptureFailure {
 }
 
 const _orientationSensorsChannel = MethodChannel(
-  'org.rewilding.rewilding_app/orientation_sensors',
+  'com.oxbowapp.oxbow/orientation_sensors',
 );
 
 Future<bool> _requestOrientationSensors() async {
