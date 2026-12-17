@@ -14,6 +14,26 @@ Release tags use `vMAJOR.MINOR.PATCH` and titles use `Oxbow MAJOR.MINOR.PATCH`. 
 
 Keep the app below `1.0.0` while the app is still in early development. A small change advances the patch version; a maintainer can set `0.2.0` in `app/pubspec.yaml` for a larger change. The `+` build number always increases, so Android can install updates.
 
+## Recover a failed release
+
+Check the failed step and whether the expected tag or GitHub release exists.
+For a transient runner failure, retry the original run. If the workflow needs
+a correction, follow the [hotfix procedure](../CONTRIBUTING.md#hotfixes).
+
+A change confined to the workflow and documentation or scripts does not
+trigger the Android app path filter. Once the fix reaches `main`, start a
+**new run** using the corrected workflow. From the repository root, run
+
+```sh
+gh workflow run android-release.yaml --ref main
+gh run list --workflow android-release.yaml --branch main --limit 3
+```
+
+Confirm the new run uses the corrected commit. The workflow checks for
+unreleased app changes and can resume from an existing release tag. Leave
+published tags intact. Follow [Verify a published release](#verify-a-published-release)
+after publication.
+
 ## Signing
 
 The Play app uses the application ID `com.oxbowapp.oxbow`. APKs published before this switch use `org.rewilding.rewilding_app`; Android treats them as a separate app. Old installs and their local data do not move into the new app. New GitHub APKs and Play installs can update each other only if Play App Signing uses the same app signing key as the GitHub APKs. When setting up the first Play release, supply the existing release key to Play App Signing if that update path is wanted. The current workflow uses that key to sign both files; Google can use it as the upload key until a separate upload key is registered. Existing development installs use a different debug key and cannot be updated directly to the public release APK.

@@ -73,7 +73,7 @@ guide](backend/README.md) covers optional photo alignment and other settings.
 
 ## Contribute
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for developer setup, tests, and the feature → `development` → `main` pull request flow.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for developer setup, tests, the normal release flow and [urgent hotfixes](CONTRIBUTING.md#hotfixes).
 
 ## Licence
 

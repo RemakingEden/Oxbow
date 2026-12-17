@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { scopesForFiles } from './ci-scope.mjs';
+import { checkPullRequestRoute, scopesForFiles } from './ci-scope.mjs';
 
 test('docs do not start build jobs', () => {
   assert.deepEqual(scopesForFiles(['AGENTS.md', 'app/README.md']), {
@@ -42,4 +42,19 @@ test('API and CI changes check all consumers', () => {
   assert.deepEqual(scopesForFiles(['.github/workflows/ci.yaml']), {
     web: true, backend: true, stabilisation: true, android: true,
   });
+});
+
+test('main accepts releases and named hotfixes only', () => {
+  for (const head of ['development', 'hotfix/android-release-verification']) {
+    assert.doesNotThrow(() => checkPullRequestRoute('main', head));
+  }
+  for (const head of ['feature/upload', 'fix/release', 'docs/readme', 'hotfix', 'hotfix/', 'hotfix-quick']) {
+    assert.throws(() => checkPullRequestRoute('main', head), /development or hotfix/);
+  }
+});
+
+test('ordinary changes and release syncs can still target development', () => {
+  for (const head of ['feature/upload', 'fix/upload', 'docs/readme', 'main', 'sync/main-history']) {
+    assert.doesNotThrow(() => checkPullRequestRoute('development', head));
+  }
 });
