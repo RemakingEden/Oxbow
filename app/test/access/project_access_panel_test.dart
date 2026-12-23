@@ -83,12 +83,14 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       await mount(tester);
+      expect(find.text('Visitor access'), findsNothing);
+      expect(find.text('Administrator access'), findsOneWidget);
       expect(
         tester
-            .getSemantics(find.text('Visitor access'))
+            .getSemantics(find.text('Only administrators can create spots.'))
             .getSemanticsData()
             .label,
-        'Visitor access',
+        'Only administrators can create spots.',
       );
     } finally {
       semantics.dispose();
@@ -98,7 +100,7 @@ void main() {
     tester,
   ) async {
     await mount(tester);
-    expect(find.text('Visitor access'), findsOneWidget);
+    expect(find.text('Only administrators can create spots.'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).obscureText, true);
     await tester.enterText(find.byType(TextField), secret);
     await tester.tap(find.text('Unlock'));
@@ -296,7 +298,10 @@ void main() {
       await mount(tester);
       expect(find.text('Administrator access verified'), findsOneWidget);
       await mount(tester, second: true);
-      expect(find.text('Visitor access'), findsOneWidget);
+      expect(
+        find.text('Only administrators can create spots.'),
+        findsOneWidget,
+      );
       expect(find.text('Administrator access verified'), findsNothing);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller?.text,
