@@ -18,11 +18,13 @@ import 'test_secrets.dart';
 void main() {
   late TestSecrets secrets;
   late ProjectAccessApi api;
+  var publicCreation = false;
   var online = true, revoked = false;
   late Future<bool> Function(String) authenticate;
   Completer<void>? gate;
   setUp(() {
     authenticate = (_) async => false;
+    publicCreation = false;
     online = true;
     revoked = false;
     gate = null;
@@ -45,7 +47,7 @@ void main() {
           access(
             installationId: installation,
             admin: token != null,
-            create: token != null,
+            create: publicCreation || token != null,
           ),
         ),
         200,
@@ -83,27 +85,36 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       await mount(tester);
+      expect(find.text('Visitor access'), findsNothing);
+      expect(find.text('Administrator access'), findsOneWidget);
       expect(
         tester
-            .getSemantics(find.text('Visitor access'))
+            .getSemantics(find.text('Only administrators can create spots.'))
             .getSemanticsData()
             .label,
-        'Visitor access',
+        'Only administrators can create spots.',
       );
     } finally {
       semantics.dispose();
     }
   });
+  testWidgets('shows when anyone can create spots', (tester) async {
+    publicCreation = true;
+    await mount(tester);
+    expect(find.text('Anyone can create spots.'), findsOneWidget);
+  });
+
   testWidgets('obscures input and unlocks administrator access', (
     tester,
   ) async {
     await mount(tester);
-    expect(find.text('Visitor access'), findsOneWidget);
+    expect(find.text('Only administrators can create spots.'), findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).obscureText, true);
     await tester.enterText(find.byType(TextField), secret);
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
     expect(find.text('Administrator access verified'), findsOneWidget);
+    expect(find.text('You can create spots.'), findsOneWidget);
     expect(find.text('Check access'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Unlock'), findsNothing);
@@ -296,7 +307,10 @@ void main() {
       await mount(tester);
       expect(find.text('Administrator access verified'), findsOneWidget);
       await mount(tester, second: true);
-      expect(find.text('Visitor access'), findsOneWidget);
+      expect(
+        find.text('Only administrators can create spots.'),
+        findsOneWidget,
+      );
       expect(find.text('Administrator access verified'), findsNothing);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller?.text,

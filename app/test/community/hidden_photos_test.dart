@@ -163,7 +163,10 @@ void main() {
     'visitors can unhide offline and unhide users separately without access to reports',
     (tester) async {
       await mount(tester);
-      expect(find.text('Visitor access'), findsOneWidget);
+      expect(
+        find.text('Only administrators can create spots.'),
+        findsOneWidget,
+      );
       expect(find.text('Reported photos'), findsNothing);
       expect(find.text('Blocked users'), findsNothing);
       await tester.tap(find.text('Hidden photos'));
