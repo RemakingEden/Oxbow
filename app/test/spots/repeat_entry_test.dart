@@ -485,6 +485,15 @@ void main() {
       expect(find.textContaining('sift similarity'), findsNothing);
       await tester.tap(find.text('OK'));
       await tester.pump(const Duration(milliseconds: 300));
+
+      // The dialog animation can finish before the timeline's SQLite write.
+      final loading = find.byKey(const ValueKey('timeline-preload-progress'));
+      for (var i = 0; i < 200 && loading.evaluate().isNotEmpty; i++) {
+        const step = Duration(milliseconds: 10);
+        await tester.runAsync(() => Future<void>.delayed(step));
+        await tester.pump(step);
+      }
+      expect(loading, findsNothing);
       expect(find.byType(CaptureScreen), findsNothing);
     },
   );
