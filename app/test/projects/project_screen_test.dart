@@ -671,7 +671,7 @@ void main() {
     expect(find.text('Project settings'), findsOneWidget);
     expect(find.text('Hidden photos'), findsOneWidget);
     expect(find.text('Check access'), findsNothing);
-    expect(find.text('Visitor access'), findsOneWidget);
+    expect(find.text('Only administrators can create spots.'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     await tester.tap(
@@ -709,7 +709,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Visitor access'), findsOneWidget);
+      expect(
+        find.text('Only administrators can create spots.'),
+        findsOneWidget,
+      );
     },
   );
   testWidgets('map tile errors leave project management accessible', (

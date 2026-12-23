@@ -199,7 +199,7 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
           ? 'Access not verified'
           : access.isAdministrator
           ? 'Administrator access verified'
-          : 'Visitor access';
+          : null;
       final credentials = Semantics(
         container: true,
         explicitChildNodes: true,
@@ -215,14 +215,23 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                Semantics(liveRegion: true, child: Text(status)),
+                if (status != null)
+                  Semantics(liveRegion: true, child: Text(status)),
                 if (access != null)
                   Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      access.canCreateSpots
-                          ? 'Spot creation permitted'
-                          : 'Spot creation restricted to administrators',
+                    padding: EdgeInsets.only(top: status == null ? 0 : 4),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        access.canCreateSpots
+                            ? access.isAdministrator
+                                  ? 'You can create spots.'
+                                  : 'Anyone can create spots.'
+                            : 'Only administrators can create spots.',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                   ),
                 const SizedBox(height: 16),
@@ -247,7 +256,6 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                     enableIMEPersonalizedLearning: false,
                     decoration: const InputDecoration(
                       labelText: 'Administrator password',
-                      helperText: 'Enter the password set during deployment',
                       border: OutlineInputBorder(),
                     ),
                     onSubmitted: _controller.busy ? null : (_) => _unlock(),

@@ -88,7 +88,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byTooltip('Your location'), findsNothing);
+    expect(find.bySemanticsLabel('Your location'), findsNothing);
 
     location.updates.add(
       CapturePosition(
@@ -107,7 +107,7 @@ void main() {
     expect(circle.point, const LatLng(51.5, -0.1));
     expect(circle.radius, 35);
     expect(circle.useRadiusInMeter, isTrue);
-    expect(find.byTooltip('Your location'), findsOneWidget);
+    expect(find.bySemanticsLabel('Your location'), findsOneWidget);
     expect(
       MapCamera.of(tester.element(find.byType(MarkerLayer))).center,
       const LatLng(51.5, -0.1),
@@ -255,7 +255,7 @@ void main() {
     location.updates.addError(const CaptureFailure('Location unavailable.'));
     await tester.pumpAndSettle();
     expect(find.text('Location unavailable.'), findsOneWidget);
-    expect(find.byTooltip('Your location'), findsNothing);
+    expect(find.bySemanticsLabel('Your location'), findsNothing);
   });
   test('validates map providers without allowing insecure or credential-bearing requests', () {
     expect(const MapConfiguration().isValid, true);
@@ -291,6 +291,48 @@ void main() {
       expect(find.byType(MarkerLayer), findsNothing);
     },
   );
+  testWidgets('a tap on the location dot selects the spot beneath it', (
+    tester,
+  ) async {
+    final location = MapLocation();
+    addTearDown(location.updates.close);
+    const local = LocalSpotMarker(
+      captureId: '44444444-4444-4444-8444-444444444444',
+      spotId: '11111111-1111-4111-8111-111111111111',
+      projectId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      baseUrl: 'https://meadow.example',
+      name: 'New oak',
+      latitude: 53.5,
+      longitude: -1.5,
+    );
+    String? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ProjectMap(
+            location: location,
+            localSpots: const [local],
+            focusedLocalSpotId: local.captureId,
+            onSelectLocalSpot: (id) => selected = id,
+            createTileProvider: () => TestTileProvider(),
+          ),
+        ),
+      ),
+    );
+    location.updates.add(
+      CapturePosition(
+        latitude: local.latitude,
+        longitude: local.longitude,
+        accuracy: 35,
+        measuredAt: DateTime.now(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tapAt(
+      tester.getCenter(find.bySemanticsLabel('Your location')),
+    );
+    expect(selected, local.captureId);
+  });
   testWidgets(
     'saved local spot appears immediately and yields to its published marker',
     (tester) async {

@@ -541,20 +541,22 @@ class _ProjectMapState extends State<ProjectMap> {
                 errorTileCallback: (_, error, stack) => _tileFailed(revision),
               ),
               if (_currentLocation != null)
-                CircleLayer(
-                  circles: [
-                    CircleMarker(
-                      point: LatLng(
-                        _currentLocation!.latitude,
-                        _currentLocation!.longitude,
+                IgnorePointer(
+                  child: CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: LatLng(
+                          _currentLocation!.latitude,
+                          _currentLocation!.longitude,
+                        ),
+                        radius: _currentLocation!.accuracy,
+                        useRadiusInMeter: true,
+                        color: const Color(0x332E77C7),
+                        borderColor: const Color(0xFF2E77C7),
+                        borderStrokeWidth: 2,
                       ),
-                      radius: _currentLocation!.accuracy,
-                      useRadiusInMeter: true,
-                      color: const Color(0x332E77C7),
-                      borderColor: const Color(0xFF2E77C7),
-                      borderStrokeWidth: 2,
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               if (widget.spots.isNotEmpty ||
                   _visibleLocalSpots.isNotEmpty ||
@@ -571,18 +573,21 @@ class _ProjectMapState extends State<ProjectMap> {
                           ),
                           width: 24,
                           height: 24,
-                          child: const Tooltip(
-                            message: 'Your location',
-                            child: Center(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Color(0xFF2E77C7),
-                                  shape: BoxShape.circle,
-                                  border: Border.fromBorderSide(
-                                    BorderSide(color: Colors.white, width: 3),
+                          child: IgnorePointer(
+                            child: Semantics(
+                              container: true,
+                              label: 'Your location',
+                              child: const Center(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Color(0xFF2E77C7),
+                                    shape: BoxShape.circle,
+                                    border: Border.fromBorderSide(
+                                      BorderSide(color: Colors.white, width: 3),
+                                    ),
                                   ),
+                                  child: SizedBox(width: 12, height: 12),
                                 ),
-                                child: SizedBox(width: 12, height: 12),
                               ),
                             ),
                           ),
