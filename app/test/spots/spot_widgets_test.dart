@@ -25,6 +25,7 @@ import '../access/test_secrets.dart';
 import '../support/test_tile_provider.dart';
 import 'fixtures.dart';
 import 'shared_spots_test.dart' show FakeSpotApi;
+import 'timeline_test_helpers.dart';
 
 class IdleLocation extends CaptureLocation {
   @override
@@ -180,6 +181,7 @@ void main() {
       expect(find.byType(SpotDetailScreen), findsOneWidget);
       expect(find.text('Forest'), findsOneWidget);
       expect(find.text('2 Nov 2026'), findsOneWidget);
+      await waitForTimelineRefresh(tester);
       await tester.pumpWidget(const SizedBox());
       await tester.runAsync(() async {
         await shared.close();

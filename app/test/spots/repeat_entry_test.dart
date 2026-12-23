@@ -30,6 +30,7 @@ import '../captures/capture_screen_test.dart'
     show TestCamera, TestLocation, waitFor;
 import '../captures/capture_uploads_test.dart' show FakeUploadApi;
 import 'fixtures.dart';
+import 'timeline_test_helpers.dart';
 import '../access/test_secrets.dart';
 
 import 'package:rewilding_app/spots/published_observation.dart';
@@ -448,10 +449,9 @@ void main() {
       );
       final takePhoto = find.byTooltip('Take another photo');
       await waitFor(tester, takePhoto);
-      await tester.runAsync(() async {
-        await tester.tap(takePhoto);
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+      await waitForTimelineRefresh(tester);
+      await tester.runAsync(() => tester.tap(takePhoto));
+      await waitFor(tester, find.byType(CaptureScreen));
       await tester.pumpAndSettle();
       expect(find.byType(CaptureScreen), findsOneWidget);
       expect(find.byKey(const ValueKey('spot-name')), findsNothing);
@@ -485,15 +485,7 @@ void main() {
       expect(find.textContaining('sift similarity'), findsNothing);
       await tester.tap(find.text('OK'));
       await tester.pump(const Duration(milliseconds: 300));
-
-      // The dialog animation can finish before the timeline's SQLite write.
-      final loading = find.byKey(const ValueKey('timeline-preload-progress'));
-      for (var i = 0; i < 200 && loading.evaluate().isNotEmpty; i++) {
-        const step = Duration(milliseconds: 10);
-        await tester.runAsync(() => Future<void>.delayed(step));
-        await tester.pump(step);
-      }
-      expect(loading, findsNothing);
+      await waitForTimelineRefresh(tester);
       expect(find.byType(CaptureScreen), findsNothing);
     },
   );
@@ -525,6 +517,7 @@ void main() {
     expect(find.byType(CaptureScreen), findsNothing);
     await tester.tap(find.text('OK'));
     await tester.pump(const Duration(milliseconds: 300));
+    await waitForTimelineRefresh(tester);
     expect(find.byType(CaptureScreen), findsNothing);
   });
   testWidgets(
@@ -629,6 +622,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       await waitFor(tester, find.byKey(const ValueKey('delete-spot')));
+      await waitForTimelineRefresh(tester);
       await tester.tap(find.byKey(const ValueKey('delete-spot')));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Delete this spot?'), findsOneWidget);
@@ -670,9 +664,7 @@ void main() {
       });
       await waitFor(tester, find.byKey(const ValueKey('delete-spot')));
       expect(find.text('This spot is being deleted'), findsNothing);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)),
-      );
+      await waitForTimelineRefresh(tester);
       await tester.pumpWidget(const SizedBox());
     },
   );
