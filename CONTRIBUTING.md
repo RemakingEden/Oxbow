@@ -19,6 +19,29 @@ Do not push directly to `development` or `main`, or merge your own pull request.
 The required `changes` check accepts PRs into `main` only from `development`
 or a named `hotfix/` branch.
 
+### Merge strategy
+
+| Pull request | Target | GitHub merge method |
+| --- | --- | --- |
+| `feature/*`, `fix/*` or `docs/*` | `development` | Squash and merge |
+| `development` (release) | `main` | Create a merge commit |
+| `main` or a temporary sync branch | `development` | Create a merge commit |
+| `hotfix/*` | `main` | Squash and merge |
+
+Squashing a short-lived branch keeps each change in one commit. A release
+merge records which development commits reached production. Squashing or
+rebasing a release loses that link, so GitHub can list previously released
+commits again even after a sync back to `development`.
+
+Before a release, fetch both branches and compare the commit list with the
+file changes. A sync merge can appear in the list without changing any files.
+
+```sh
+git fetch origin
+git log --oneline origin/main..origin/development
+git diff --stat origin/main...origin/development
+```
+
 ### Hotfixes
 
 Maintainers can use this exception for an urgent production incident or a
