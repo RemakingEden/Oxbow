@@ -224,7 +224,9 @@ class _ProjectAccessPanelState extends State<ProjectAccessPanel>
                       liveRegion: true,
                       child: Text(
                         access.canCreateSpots
-                            ? 'You can create spots.'
+                            ? access.isAdministrator
+                                  ? 'You can create spots.'
+                                  : 'Anyone can create spots.'
                             : 'Only administrators can create spots.',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,

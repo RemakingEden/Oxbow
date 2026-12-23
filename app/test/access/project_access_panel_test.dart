@@ -18,11 +18,13 @@ import 'test_secrets.dart';
 void main() {
   late TestSecrets secrets;
   late ProjectAccessApi api;
+  var publicCreation = false;
   var online = true, revoked = false;
   late Future<bool> Function(String) authenticate;
   Completer<void>? gate;
   setUp(() {
     authenticate = (_) async => false;
+    publicCreation = false;
     online = true;
     revoked = false;
     gate = null;
@@ -45,7 +47,7 @@ void main() {
           access(
             installationId: installation,
             admin: token != null,
-            create: token != null,
+            create: publicCreation || token != null,
           ),
         ),
         200,
@@ -96,6 +98,12 @@ void main() {
       semantics.dispose();
     }
   });
+  testWidgets('shows when anyone can create spots', (tester) async {
+    publicCreation = true;
+    await mount(tester);
+    expect(find.text('Anyone can create spots.'), findsOneWidget);
+  });
+
   testWidgets('obscures input and unlocks administrator access', (
     tester,
   ) async {
@@ -106,6 +114,7 @@ void main() {
     await tester.tap(find.text('Unlock'));
     await tester.pumpAndSettle();
     expect(find.text('Administrator access verified'), findsOneWidget);
+    expect(find.text('You can create spots.'), findsOneWidget);
     expect(find.text('Check access'), findsNothing);
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Unlock'), findsNothing);
