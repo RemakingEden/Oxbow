@@ -29,6 +29,7 @@ import 'package:rewilding_app/spots/stabilisation_status.dart';
 import '../captures/capture_screen_test.dart' show waitFor;
 import 'fixtures.dart';
 import 'history_fixtures.dart';
+import 'timeline_test_helpers.dart';
 
 // Keep disk work in the setup zone so it can finish during teardown,
 // after the widget test stops pumping its fake clock.
@@ -976,6 +977,7 @@ void main() {
       ),
     );
     await waitFor(tester, find.byType(Image));
+    await waitForTimelineRefresh(tester);
     await waitFor(
       tester,
       find.byKey(const ValueKey('timeline-open-fullscreen')),
@@ -1067,6 +1069,7 @@ void main() {
         tester.widget<SpotPhotoTimeline>(loaded).reference!.path,
         expected.path,
       );
+      await waitForTimelineRefresh(tester);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -1238,6 +1241,7 @@ void main() {
       ),
     );
     await waitFor(tester, find.byType(Image));
+    await waitForTimelineRefresh(tester);
     expect(find.text('2 Nov 2026'), findsOneWidget);
     expect(
       tester
@@ -1787,6 +1791,7 @@ void main() {
       );
       await waitFor(tester, find.text('Retry reference photograph'));
       expect(await tester.runAsync(() => file!.readAsBytes()), referenceBytes);
+      await waitForTimelineRefresh(tester);
       await tester.ensureVisible(find.text('Retry reference photograph'));
       await tester.pumpAndSettle();
       await tester.runAsync(
